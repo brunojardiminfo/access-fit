@@ -59,7 +59,18 @@ export default function NotaMultiPedidoClient({ orders }: { orders: any[] }) {
             onClick={() => {
               const phone = cliente?.phone?.replace(/\D/g, "");
               if (!phone) return alert("Cliente sem telefone cadastrado.");
-              const msg = encodeURIComponent(`Olá ${cliente?.name?.split(" ")[0] || ""}! Segue o resumo dos seus pedidos em aberto:\n\nTotal: ${fmt(grandTotal)}\nJá pago: ${fmt(totalPago)}\nSaldo a pagar: ${fmt(saldoTotal)}`);
+              /*
+                MANDA A NOTA, NÃO UM RESUMO DIGITADO.
+                Antes isto enviava três linhas de texto — total, pago, saldo —
+                e a cliente não via o que comprou, nem podia salvar em PDF. A
+                nota de UM pedido sempre mandou o link da nota; a unificada
+                mandava o resumo só porque não existia página para um grupo de
+                pedidos. Agora existe, e as duas fazem a mesma coisa.
+              */
+              const url = `https://www.accessfit.com.br/nota/varios?ids=${orders.map((o: any) => o.id).join(",")}`;
+              const msg = encodeURIComponent(
+                `Olá ${cliente?.name?.split(" ")[0] || ""}! Segue a nota dos seus ${orders.length} pedidos:\n${url}` +
+                (saldoTotal > 0.01 ? `\n\nSaldo a pagar: ${fmt(saldoTotal)}` : ""));
               window.open(`https://wa.me/55${phone}?text=${msg}`, "_blank");
             }}
             style={{ backgroundColor: "#25D366", color: "#fff", border: "none", borderRadius: "0.625rem", padding: "0.5rem 1.25rem", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer" }}>
