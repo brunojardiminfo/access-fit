@@ -53,7 +53,15 @@ export default function NotaPublicaClient({ order }: { order: any }) {
       `}</style>
 
       {/* Botão imprimir flutuante */}
-      <div className="no-print" style={{ position: "fixed", bottom: "1.5rem", right: "1.5rem", zIndex: 100 }}>
+      {/*
+        ACIMA DO BOTÃO FLUTUANTE DO WHATSAPP, não embaixo dele.
+        O site tem um botão verde fixo em bottom/right 1.5rem com z-index 999.
+        Este nascia na mesma posição com z-index 100: no celular o verde cobria
+        metade do "Salvar PDF", e quem tocava caía na conversa da loja em vez
+        de salvar a nota — o mesmo defeito que a barra de liquidação já teve.
+        56px do botão + 1.5rem de base + folga = 6rem.
+      */}
+      <div className="no-print" style={{ position: "fixed", bottom: "6rem", right: "1.5rem", zIndex: 100 }}>
         <button onClick={() => window.print()}
           style={{ backgroundColor: "var(--gold)", color: "#16110b", border: "none", borderRadius: "999px", padding: "0.75rem 1.5rem", fontWeight: 700, fontSize: "0.875rem", cursor: "pointer", boxShadow: "0 4px 16px rgba(184,137,26,0.4)" }}>
           🖨️ Salvar PDF
