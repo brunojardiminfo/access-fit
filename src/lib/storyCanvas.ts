@@ -207,11 +207,22 @@ function etiquetaDePresente(ctx: CanvasRenderingContext2D) {
   const { acento, ouro, claro, natal } = paleta();
   if (!natal) return;
 
-  const texto = "🎁 NATAL";
+  /*
+   * DUAS LINHAS, nao uma. "🎁 NATAL ACCESS FIT" em linha unica passava de 430px
+   * de etiqueta no topo da foto — enfeite daquele tamanho deixa de ser enfeite
+   * e vira o assunto. Empilhado, a etiqueta fica estreita e ainda ganha a
+   * proporcao de etiqueta de verdade, mais alta do que larga.
+   */
+  const linha1 = "🎁 NATAL", linha2 = "ACCESS FIT";
   ctx.save();
-  ctx.font = "900 36px Inter, system-ui, sans-serif";
-  const larg = ctx.measureText(texto).width + 64;
-  const alt = 92;
+  ctx.font = "900 34px Inter, system-ui, sans-serif";
+  const l1 = ctx.measureText(linha1).width;
+  ctx.font = "700 30px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "6px";
+  const l2 = ctx.measureText(linha2).width;
+  ctx.letterSpacing = "0px";
+  const larg = Math.max(l1, l2) + 68;
+  const alt = 132;
   const px = L - 86, py = 92;
 
   /*
@@ -232,9 +243,16 @@ function etiquetaDePresente(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = ouro;
   ctx.beginPath(); ctx.arc(x + larg - 26, y + alt / 2, 8, 0, Math.PI * 2); ctx.fill();
 
-  ctx.fillStyle = claro;
+  const meio = x + (larg - 26) / 2;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText(texto, x + (larg - 26) / 2, y + alt / 2 + 3);
+  ctx.fillStyle = claro;
+  ctx.font = "900 34px Inter, system-ui, sans-serif";
+  ctx.fillText(linha1, meio, y + 48);
+  ctx.fillStyle = ouro;
+  ctx.font = "700 30px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "6px";
+  ctx.fillText(linha2, meio + 3, y + 90);
+  ctx.letterSpacing = "0px";
   ctx.restore();
 }
 
