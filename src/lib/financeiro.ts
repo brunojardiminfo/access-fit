@@ -29,6 +29,8 @@ export const PRAZO_DE_RECEBIMENTO: Record<string, number> = {
   dinheiro: 0,
   link: 31,
   cartao: 31,
+  // o vale já foi pago quando foi comprado: nada entra na conta agora
+  vale: 0,
   // caderno não entra aqui: o dinheiro dele chega quando a cliente paga a
   // parcela, e isso já é registrado como um pagamento com a data real.
 };
@@ -62,6 +64,7 @@ export function temPrazo(metodo: string): boolean {
 export const ROTULO_FORMA: Record<string, string> = {
   pix: "Pix", dinheiro: "Dinheiro", link: "Link de pagamento",
   cartao: "Cartão", caderno: "Caderno", credito: "Crédito da cliente",
+  vale: "Vale-presente",
 };
 
 /** Primeiro instante do mês, no fuso de Brasília. */
@@ -91,12 +94,16 @@ export type Entrada = { amount: number; paymentMethod: string };
 /**
  * Formas que NÃO são dinheiro novo na conta.
  *
- * Crédito da cliente é o único caso: a venda aconteceu e está no
- * faturamento, mas o dinheiro dela entrou meses atrás, na compra que gerou o
- * crédito. O cashback de indicação da Ingrid é exatamente isto — a loja deu o
- * crédito, ninguém depositou nada.
+ * Dois casos, pelo mesmo motivo: a venda aconteceu e está no faturamento, mas
+ * o dinheiro não entra agora.
+ *
+ * CRÉDITO DA CLIENTE: entrou meses atrás, na compra que o gerou — ou nunca
+ * entrou, quando é cashback de indicação, em que a loja deu o crédito.
+ *
+ * VALE-PRESENTE: entrou no dia em que alguém comprou o vale. Contar de novo
+ * quando ela gasta somaria o mesmo Pix duas vezes, em dois meses diferentes.
  */
-const NAO_E_DINHEIRO = new Set(["credito"]);
+const NAO_E_DINHEIRO = new Set(["credito", "vale"]);
 
 /**
  * O que entrou no mês, somado e separado por forma.

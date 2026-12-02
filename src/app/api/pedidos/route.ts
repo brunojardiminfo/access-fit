@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getSaleInfo, calculateSalePrice } from "@/lib/saleHelper";
 import { descontoEfetivo, descontoProgressivo, faseCampanha, CAMPANHA } from "@/lib/campanha";
 import { decrementProductStock, consomeEstoque } from "@/lib/stock";
+import { concederCredito } from "@/lib/credito";
 
 type IncomingItem = { productId?: string; quantity?: number; price?: number; size?: string | null; color?: string | null; componentName?: string | null };
 
@@ -86,9 +87,27 @@ export async function POST(req: Request) {
     .filter(i => (i.descontoSale || 0) <= 0)
     .reduce((sum, i) => sum + i.price * i.quantity, 0);
 
+  /**
+   * Vale-presente digitado no campo do cupom.
+   *
+   * ELE NÃO VIRA DESCONTO. O desconto encolheria o pedido: R$ 250 pagos com
+   * um vale de R$ 200 virariam uma venda de R$ 50, e o mês perderia R$ 200 de
+   * faturamento com a peça saindo do estoque do mesmo jeito. O dinheiro do
+   * vale já entrou — no dia em que alguém o comprou. Então aqui ele é FORMA DE
+   * PAGAMENTO: o pedido é gravado pelo valor cheio e o vale aparece como
+   * pagamento, depois que o pedido existe.
+   */
+  const vale = couponCode
+    ? await prisma.valePresente.findUnique({
+        where: { codigo: String(couponCode).toUpperCase() },
+        select: { id: true, codigo: true, valor: true, status: true },
+      })
+    : null;
+  const valeValido = vale && vale.status === "emitido" ? vale : null;
+
   let descontoCupom = 0;
   let cupomValido: string | null = null;
-  if (couponCode && baseCupom > 0) {
+  if (couponCode && !valeValido && baseCupom > 0) {
     const coupon = await prisma.coupon.findUnique({ where: { code: String(couponCode).toUpperCase() } });
     const expired = coupon?.expiresAt ? new Date() > coupon.expiresAt : false;
     const exhausted = coupon?.maxUses ? coupon.usedCount >= coupon.maxUses : false;
@@ -234,6 +253,43 @@ export async function POST(req: Request) {
   }
 
   await prisma.orderStatusHistory.create({ data: { orderId: order.id, status: order.status } });
+
+  /**
+   * O vale vira pagamento do pedido, e fecha.
+   *
+   * DEPOIS DE O PEDIDO EXISTIR, nunca antes: marcar o vale como usado e
+   * falhar ao gravar o pedido queimaria o vale de alguém sem entregar nada.
+   *
+   * SOBRA NÃO SE PERDE. Vale de R$ 200 numa compra de R$ 150 deixa R$ 50 na
+   * conta dela como crédito, pelo mesmo motor de sempre. Sem isso, o troco do
+   * presente evaporaria — e quem perderia seria quem ganhou o presente.
+   */
+  if (valeValido) {
+    const usado = Math.min(valeValido.valor, order.total);
+    const sobra = Math.round((valeValido.valor - usado) * 100) / 100;
+
+    await prisma.payment.create({
+      data: { orderId: order.id, amount: usado, paymentMethod: "vale",
+              notes: `Vale-presente ${valeValido.codigo}` },
+    });
+    await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        amountPaid: usado,
+        paymentStatus: usado >= order.total - 0.01 ? "paid" : "partial",
+      },
+    });
+    await prisma.valePresente.update({
+      where: { id: valeValido.id },
+      data: { status: "usado", usadoEm: new Date(), usadoPorId: userId },
+    });
+    if (sobra > 0.005) {
+      await concederCredito({
+        userId, valor: sobra, kind: "acerto",
+        note: `Sobra do vale-presente ${valeValido.codigo}`,
+      });
+    }
+  }
 
   // A sacola virou pedido: sai da fila de abandono. Falhar aqui nao pode
   // derrubar a compra que ja foi gravada.
