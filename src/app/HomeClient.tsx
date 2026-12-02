@@ -15,6 +15,7 @@ interface HomeClientProps {
   saleProducts: any[];
   /** Quando a Black November está no ar, com o prazo já escrito. */
   black?: { prazo: string } | null;
+  natal?: { prazo: string } | null;
   categories: any[];
   categoryIcons: Record<string, string>;
 }
@@ -26,6 +27,7 @@ export default function HomeClient({
   featuredProducts,
   saleProducts,
   black = null,
+  natal = null,
   categories,
   categoryIcons,
 }: HomeClientProps) {
@@ -74,14 +76,56 @@ export default function HomeClient({
         </div>
       </section>
 
+      {/*
+        NATAL: o vale-presente antes da vitrine.
+        Quem chega em dezembro procurando presente trava no tamanho, não no
+        preço — e essa é a única coisa da loja que resolve isso. Fica acima do
+        SALE porque é a resposta para uma pergunta que a vitrine não responde.
+      */}
+      {natal && (
+        <section style={{
+          padding: isMobile ? "2.25rem 1rem" : "4rem 1.5rem",
+          background: "linear-gradient(165deg, #123a25 0%, #7a1020 52%, #2a0d13 100%)",
+          borderTop: "3px solid #e8c766",
+        }}>
+          <div style={{ maxWidth: 820, margin: "0 auto", textAlign: "center" }}>
+            <span style={{ display: "inline-block", backgroundColor: "#e8c766", color: "#2a1008", fontSize: isMobile ? "0.6rem" : "0.7rem", fontWeight: 900, letterSpacing: "0.18em", padding: "0.35rem 1rem", borderRadius: 999, marginBottom: "0.9rem" }}>
+              {natal.prazo.toUpperCase()}
+            </span>
+            <div style={{ fontSize: isMobile ? "2.2rem" : "3rem", lineHeight: 1 }} aria-hidden>🎁</div>
+            <h2 style={{ fontSize: isMobile ? "1.8rem" : "2.8rem", fontWeight: 900, color: "#f6f1e6", margin: "0.6rem 0 0.7rem", lineHeight: 1.08 }}>
+              Vale-presente Access Fit
+            </h2>
+            <p style={{ color: "rgba(246,241,230,0.82)", fontSize: isMobile ? "0.9rem" : "1.05rem", lineHeight: 1.6, margin: "0 auto 1.6rem", maxWidth: 560 }}>
+              Presenteie a amiga, a irmã, a mãe — sem o medo de errar o tamanho.
+              Você escolhe o valor, ela escolhe a peça que ama, na cor e no
+              tamanho dela, na hora que quiser.
+            </p>
+            <Link href="/vale-presente" style={{
+              display: "inline-flex", alignItems: "center", gap: "0.5rem",
+              backgroundColor: "#e8c766", color: "#2a1008", fontWeight: 900,
+              padding: isMobile ? "0.8rem 1.6rem" : "0.95rem 2.2rem", borderRadius: "0.875rem",
+              textDecoration: "none", fontSize: isMobile ? "0.9rem" : "1rem",
+              boxShadow: "0 4px 22px rgba(232,199,102,0.3)",
+            }}>
+              Adquira o seu <ArrowRight size={16} />
+            </Link>
+          </div>
+        </section>
+      )}
+
       {/* SALE — e, na janela da promoção, a Black November */}
       <section style={black
         ? { padding: isMobile ? "2.25rem 1rem" : "4.5rem 1.5rem", background: "linear-gradient(180deg, #07060a 0%, #140f06 55%, var(--bg) 100%)", borderTop: "3px solid #e8c766" }
+        : natal
+        /* o mesmo vinho da faixa e do vale, para a página inteira ler como
+           uma campanha só e não como três avisos empilhados */
+        ? { padding: isMobile ? "2.25rem 1rem" : "4.5rem 1.5rem", background: "linear-gradient(180deg, #2a0d13 0%, #1a0a0e 55%, var(--bg) 100%)", borderTop: "3px solid #b3202f" }
         : { padding: isMobile ? "2rem 1rem" : "4.5rem 1.5rem", background: "linear-gradient(180deg, var(--sale-veu) 0%, var(--bg) 100%)", borderTop: "3px solid var(--sale)" }}>
         <div style={{ maxWidth: 1200, margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: "0.75rem" }}>
-            <span style={{ display: "inline-block", backgroundColor: black ? "#e8c766" : "var(--sale)", color: black ? "#07060a" : "var(--bg)", fontSize: isMobile ? "0.6rem" : "0.7rem", fontWeight: 900, letterSpacing: "0.18em", padding: "0.35rem 1rem", borderRadius: "999px", marginBottom: "0.75rem" }}>
-              {black ? black.prazo.toUpperCase() : "PREÇOS REDUZIDOS"}
+            <span style={{ display: "inline-block", backgroundColor: black ? "#e8c766" : natal ? "#b3202f" : "var(--sale)", color: black ? "#07060a" : natal ? "#fff" : "var(--bg)", fontSize: isMobile ? "0.6rem" : "0.7rem", fontWeight: 900, letterSpacing: "0.18em", padding: "0.35rem 1rem", borderRadius: "999px", marginBottom: "0.75rem" }}>
+              {black ? black.prazo.toUpperCase() : natal ? "PRESENTES DE NATAL" : "PREÇOS REDUZIDOS"}
             </span>
             {black ? (
               /* O mesmo dourado varrendo as letras do vídeo e da faixa do topo:
@@ -94,12 +138,12 @@ export default function HomeClient({
                 BLACK NOVEMBER
               </h2>
             ) : (
-              <h2 style={{ fontSize: isMobile ? "1.75rem" : "3rem", fontWeight: 900, color: "var(--sale-text)", margin: 0, lineHeight: 1 }}>
-                🔥 SALE
+              <h2 style={{ fontSize: isMobile ? "1.75rem" : "3rem", fontWeight: 900, color: natal ? "#f6f1e6" : "var(--sale-text)", margin: 0, lineHeight: 1 }}>
+                {natal ? "🎄 Para presentear" : "🔥 SALE"}
               </h2>
             )}
           </div>
-          <p style={{ textAlign: "center", color: black ? "rgba(246,241,230,0.72)" : "var(--text-muted)", marginBottom: isMobile ? "1.5rem" : "2.5rem", fontSize: isMobile ? "0.8rem" : "1rem" }}>
+          <p style={{ textAlign: "center", color: black || natal ? "rgba(246,241,230,0.72)" : "var(--text-muted)", marginBottom: isMobile ? "1.5rem" : "2.5rem", fontSize: isMobile ? "0.8rem" : "1rem" }}>
             {saleProducts.length > 0
               ? black
                 ? `${saleProducts.length} peças com o preço já abaixado — enquanto durar o estoque`
@@ -116,7 +160,7 @@ export default function HomeClient({
           {saleProducts.length > 0 ? (
             <div style={{ textAlign: "center", marginTop: isMobile ? "1.25rem" : "2rem" }}>
               <Link href="/produtos?sale=1" style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", backgroundColor: black ? "#e8c766" : "var(--sale)", color: black ? "#07060a" : "var(--bg)", fontWeight: 900, padding: isMobile ? "0.75rem 1.5rem" : "0.9rem 2rem", borderRadius: "0.875rem", textDecoration: "none", fontSize: isMobile ? "0.85rem" : "0.95rem", boxShadow: black ? "0 4px 22px rgba(232,199,102,0.35)" : "0 4px 18px rgba(231,76,60,0.35)" }}>
-                {black ? "Ver todas as peças" : "Ver tudo em SALE"} <ArrowRight size={16} />
+                {black || natal ? "Ver todas as peças" : "Ver tudo em SALE"} <ArrowRight size={16} />
               </Link>
             </div>
           ) : (

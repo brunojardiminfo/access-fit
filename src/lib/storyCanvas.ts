@@ -22,8 +22,56 @@ export type PecaDoStory = {
 };
 
 const L = 1080, A = 1920;
-const OURO = "#e8c766";
-const PRETO = "#07060a";
+import { natalAtivo } from "@/lib/natal";
+
+/**
+ * As cores do story mudam com a época.
+ *
+ * O PRETO ERA DA BLACK. Preto com dourado é a assinatura visual da Black
+ * Friday — em dezembro ele faz o story parecer promoção atrasada, que é o
+ * contrário do que a loja quer dizer no Natal. Na janela do Natal o fundo
+ * vira vinho e o acento ganha o vermelho; fora dela tudo volta ao de sempre,
+ * sozinho, no dia 26.
+ *
+ * É LIDO NA HORA DE DESENHAR, não no carregamento do módulo: o admin fica
+ * aberto por horas, e uma constante congelada na virada do dia 25 desenharia
+ * Natal no dia 26.
+ */
+/** O fundo em rgba, para os véus acompanharem a cor da época. */
+function veuDoFundo(fundo: string, alfa: number) {
+  const n = parseInt(fundo.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alfa})`;
+}
+
+function paleta() {
+  return natalAtivo()
+    ? { ouro: "#e8c766", fundo: "#2a0e14", acento: "#b3202f", claro: "#f6f1e6", natal: true }
+    : { ouro: "#e8c766", fundo: "#07060a", acento: "#e8c766", claro: "#f6f1e6", natal: false };
+}
+
+/**
+ * Pinta o fundo da época.
+ *
+ * O PRIMEIRO VINHO QUE EU TENTEI NÃO RESOLVIA: escuro demais, continuava
+ * lendo como o preto da Black. Só vi isso gerando a imagem e olhando — no
+ * código os dois eram "cores diferentes". Agora é um degradê de vinho para
+ * verde: ninguém confunde isso com Black Friday, e as duas cores são as
+ * mesmas da faixa e da home, para as três peças da campanha lerem como uma.
+ */
+function pintarFundo(ctx: CanvasRenderingContext2D) {
+  const { fundo, natal } = paleta();
+  if (!natal) {
+    ctx.fillStyle = fundo;
+    ctx.fillRect(0, 0, L, A);
+    return;
+  }
+  const g = ctx.createLinearGradient(0, 0, L * 0.35, A);
+  g.addColorStop(0, "#3d111b");
+  g.addColorStop(0.52, "#241016");
+  g.addColorStop(1, "#102a1d");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, L, A);
+}
 
 /** Carrega a imagem já pronta para o canvas ler os pixels dela. */
 function carregar(src: string): Promise<HTMLImageElement> {
@@ -134,8 +182,8 @@ export async function desenharStory(peca: PecaDoStory): Promise<Blob> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas indisponível");
 
-  ctx.fillStyle = PRETO;
-  ctx.fillRect(0, 0, L, A);
+  const { ouro: OURO, fundo: PRETO, acento: ACENTO } = paleta();
+  pintarFundo(ctx);
 
   const [foto, logo] = await Promise.all([
     carregar(peca.foto),
@@ -152,21 +200,21 @@ export async function desenharStory(peca: PecaDoStory): Promise<Blob> {
 
   // véu para o texto descolar da foto
   const veu = ctx.createLinearGradient(0, A * 0.50, 0, A);
-  veu.addColorStop(0, "rgba(7,6,10,0)");
-  veu.addColorStop(0.42, "rgba(7,6,10,0.85)");
+  veu.addColorStop(0, veuDoFundo(PRETO, 0));
+  veu.addColorStop(0.42, veuDoFundo(PRETO, 0.85));
   veu.addColorStop(1, PRETO);
   ctx.fillStyle = veu;
   ctx.fillRect(0, A * 0.50, L, A * 0.50);
 
-  // selo do desconto
+  // selo do desconto — vermelho no Natal, dourado no resto do ano
   if (peca.desconto > 0) {
     const texto = `${peca.desconto}% OFF`;
     ctx.font = "900 46px Inter, system-ui, sans-serif";
     const larg = ctx.measureText(texto).width + 76;
     const x = 64, y = 74, h = 92;
-    ctx.fillStyle = OURO;
+    ctx.fillStyle = ACENTO;
     ctx.beginPath(); ctx.roundRect(x, y, larg, h, 46); ctx.fill();
-    ctx.fillStyle = PRETO;
+    ctx.fillStyle = ACENTO === OURO ? PRETO : "#fff";
     ctx.textBaseline = "middle";
     ctx.fillText(texto, x + 38, y + h / 2 + 2);
   }
@@ -266,8 +314,9 @@ export async function desenharEnquete(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas indisponível");
 
-  ctx.fillStyle = PRETO;
-  ctx.fillRect(0, 0, L, A);
+  const { ouro: OURO, fundo: PRETO, acento: ACENTO } = paleta();
+  void ACENTO;
+  pintarFundo(ctx);
 
   const [fa, fb, logo] = await Promise.all([
     carregar(a.foto), carregar(b.foto),
@@ -301,8 +350,8 @@ export async function desenharEnquete(
    */
   const base = topo + alturaFoto;
   const veuPe = ctx.createLinearGradient(0, base - 240, 0, base);
-  veuPe.addColorStop(0, "rgba(7,6,10,0)");
-  veuPe.addColorStop(1, "rgba(7,6,10,0.8)");
+  veuPe.addColorStop(0, veuDoFundo(PRETO, 0));
+  veuPe.addColorStop(1, veuDoFundo(PRETO, 0.8));
   ctx.fillStyle = veuPe;
   ctx.fillRect(0, base - 240, L, 240);
 
@@ -380,8 +429,9 @@ export async function desenharCapa(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas indisponível");
 
-  ctx.fillStyle = PRETO;
-  ctx.fillRect(0, 0, L, A);
+  const { ouro: OURO, fundo: PRETO, acento: ACENTO } = paleta();
+  void ACENTO;
+  pintarFundo(ctx);
 
   const [logo, ...fotos] = await Promise.all([
     carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement),

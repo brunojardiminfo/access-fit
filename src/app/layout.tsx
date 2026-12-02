@@ -3,7 +3,9 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/layout/Header";
 import FaixaBlackNovember from "@/components/layout/FaixaBlackNovember";
+import FaixaNatal from "@/components/layout/FaixaNatal";
 import { blackNovemberAtiva, chamadaDePrazo } from "@/lib/blackNovember";
+import { natalAtivo, chamadaDoNatal } from "@/lib/natal";
 import { maiorDescontoDoSale } from "@/lib/descontoDoSale";
 import Footer from "@/components/layout/Footer";
 import CartDrawer from "@/components/cart/CartDrawer";
@@ -59,6 +61,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const naBlack = !isAdmin && blackNovemberAtiva();
   const descontoDoSale = naBlack ? await maiorDescontoDoSale() : 0;
 
+  /*
+    O Natal entra onde a Black saiu — e nunca as duas juntas.
+    Duas faixas empilhadas no topo roubam metade da primeira tela do celular,
+    e a segunda delas nunca é lida.
+  */
+  const noNatal = !isAdmin && !naBlack && natalAtivo();
+
   return (
     <html lang="pt-BR">
       <body className={`${inter.className}${isAdmin ? " area-admin" : ""}`} style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -70,6 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {naBlack && descontoDoSale > 0 && (
             <FaixaBlackNovember desconto={descontoDoSale} prazo={chamadaDePrazo()} />
           )}
+          {noNatal && <FaixaNatal prazo={chamadaDoNatal()} />}
           {!isAdmin && <Header />}
           {!isAdmin && !isCheckout && <CampanhaBar />}
           <main style={{ flex: 1 }}>{children}</main>

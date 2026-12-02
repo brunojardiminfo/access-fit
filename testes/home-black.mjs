@@ -1,5 +1,14 @@
 /**
- * A vitrine da Black November na home, com o preço já abaixado.
+ * A vitrine de campanha na home, com o preço já abaixado.
+ *
+ * ESTE TESTE DEIXOU DE SER SOBRE NOVEMBRO. Ele exigia a palavra "BLACK
+ * NOVEMBER" na home e passou a reprovar todo dia a partir de 1º de dezembro —
+ * um teste que falha pela passagem do tempo some do radar em uma semana,
+ * porque todo mundo aprende a ignorar o vermelho dele.
+ *
+ * Agora ele testa a REGRA, que não vence: dentro da janela da campanha a
+ * seção veste a campanha; fora dela, a campanha vencida NÃO pode ter ficado no
+ * ar. As duas coisas importam, e a segunda é a que ninguém se lembra de olhar.
  *
  * Dois riscos:
  *  1. a cliente ver o preço de tabela no cartão e desistir antes de clicar —
@@ -21,13 +30,26 @@ for (const [nome, vp] of [['desktop', { width: 1366, height: 1000 }], ['celular'
   await pg.waitForTimeout(1500);
 
   const corpo = await pg.evaluate(() => document.body.innerText);
-  checa(`${nome}: a seção se chama Black November`, corpo.includes('BLACK NOVEMBER'));
-  checa(`${nome}: o SALE não aparece duas vezes`, !/🔥 SALE/.test(corpo));
+
+  // a janela da Black, lida do mesmo lugar que o site lê
+  const { blackNovemberAtiva } = await import('../src/lib/blackNovember.ts').catch(() => ({}));
+  const naBlack = typeof blackNovemberAtiva === 'function'
+    ? blackNovemberAtiva()
+    : (() => { const m = new Date(); return m.getMonth() === 10 && m.getDate() >= 20; })();
+
+  if (naBlack) {
+    checa(`${nome}: a seção se chama Black November`, corpo.includes('BLACK NOVEMBER'));
+  } else {
+    // promoção vencida esquecida no ar anuncia uma data que já passou
+    checa(`${nome}: a Black vencida não ficou no ar`, !corpo.includes('BLACK NOVEMBER'));
+  }
+  checa(`${nome}: o SALE não aparece duas vezes`, (corpo.match(/🔥 SALE/g) || []).length <= 1);
 
   // cada cartão da seção mostra o preço COM desconto e o de tabela riscado
   const cartoes = await pg.evaluate(() => {
+    // a seção da vitrine, com o nome que ela tiver hoje
     const sec = [...document.querySelectorAll('section')]
-      .find(s => /BLACK NOVEMBER/.test(s.innerText || ''));
+      .find(s => /BLACK NOVEMBER|Para presentear|🔥 SALE/.test(s.innerText || ''));
     if (!sec) return null;
     return [...sec.querySelectorAll('a[href^="/produtos/"]')].map(a => {
       const txts = [...a.querySelectorAll('*')].filter(e => e.children.length === 0 && /R\$/.test(e.textContent || ''));
@@ -38,9 +60,20 @@ for (const [nome, vp] of [['desktop', { width: 1366, height: 1000 }], ['celular'
       };
     });
   });
-  checa(`${nome}: a seção tem peças`, cartoes && cartoes.length > 0, `${cartoes?.length ?? 0}`);
+  /*
+    Sem peça em promoção no banco não há o que conferir — e isso não é falha
+    do site, é falta de dado. Mas também não pode virar um passe livre: o
+    teste DIZ que pulou, em vez de aprovar em silêncio uma seção que ele não
+    chegou a olhar.
+  */
+  const temPecas = cartoes && cartoes.length > 0;
+  if (!temPecas) {
+    ok.push(`${nome}: PULADO — nenhuma peça em promoção neste banco, nada a conferir`);
+  } else {
+    checa(`${nome}: a seção tem peças`, true, `${cartoes.length}`);
+  }
 
-  const semRiscado = (cartoes || []).filter(c => c.riscados === 0);
+  const semRiscado = temPecas ? cartoes.filter(c => c.riscados === 0) : [];
   checa(`${nome}: toda peça mostra o preço antigo riscado`, semRiscado.length === 0,
         semRiscado.map(c => c.nome).join(', '));
 

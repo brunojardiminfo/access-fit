@@ -6,6 +6,7 @@ import { PECA_NA_VITRINE } from "@/lib/vitrine";
 import { consultaDaVitrine } from "@/lib/cacheDaVitrine";
 import { PECA_PUBLICA } from "@/lib/pecaPublica";
 import { blackNovemberAtiva, chamadaDePrazo } from "@/lib/blackNovember";
+import { natalAtivo, chamadaDoNatal } from "@/lib/natal";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,8 @@ export default async function HomePage() {
    * ninguém mexer em nada.
    */
   const naBlack = blackNovemberAtiva();
+  // Natal onde a Black saiu, e nunca os dois ao mesmo tempo.
+  const noNatal = !naBlack && natalAtivo();
 
   const categoryIcons: Record<string, string> = {
     "Conjuntos": "👗", "Leggings": "🩱", "Tops": "👙",
@@ -88,6 +91,7 @@ export default async function HomePage() {
       featuredProducts={displayFeaturedProducts}
       saleProducts={displaySaleProducts}
       black={naBlack ? { prazo: chamadaDePrazo() } : null}
+      natal={noNatal ? { prazo: chamadaDoNatal() } : null}
       categories={categories}
       categoryIcons={categoryIcons}
     />
