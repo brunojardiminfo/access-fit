@@ -234,6 +234,8 @@ export default function PainelInicial({ d }: { d: DadosDoPainel }) {
           { href: "/admin/stories", rotulo: "📱 Stories de hoje" },
           { href: "/admin/financeiro/completo", rotulo: "💳 Financeiro" },
           { href: "/admin/liquida", rotulo: "💸 Liquidação" },
+          { href: "/admin/vale-presente", rotulo: "🎁 Vale-presente" },
+          { href: "/admin/sale", rotulo: "🔥 SALE" },
         ].map(a => (
           <Link key={a.href} href={a.href}
             style={{ padding: "0.7rem 1.1rem", borderRadius: "0.75rem", textDecoration: "none", fontWeight: 800, fontSize: "0.85rem",
