@@ -33,6 +33,12 @@ const ALL_LINKS = [
   { href: "/admin/categorias",  label: "Categorias",   emoji: "🗂️",  grupo: "Catálogo" },
   { href: "/admin/colecoes",    label: "Coleções",     emoji: "✨",  grupo: "Catálogo" },
   { href: "/admin/liquida",     label: "Liquidação",   emoji: "💸", grupo: "Catálogo" },
+  /*
+    A tela do SALE não estava em lugar nenhum do menu — só dava para chegar
+    digitando o endereço. É também a razão de a Black November ter ficado no ar
+    depois de acabar: a tela que DESLIGA o desconto era a única sem porta.
+  */
+  { href: "/admin/sale",        label: "SALE",         emoji: "🔥", grupo: "Catálogo" },
   { href: "/admin/link-look",   label: "Link do Look", emoji: "🔗", grupo: "Catálogo" },
 
   { href: "/admin/clientes",    label: "Clientes",     emoji: "👥", grupo: "Clientes" },
@@ -43,6 +49,7 @@ const ALL_LINKS = [
   { href: "/admin/followup",    label: "Follow-up",    emoji: "📩", grupo: "Clientes" },
 
   { href: "/admin/parceiras",   label: "Parceiras",    emoji: "🤝", grupo: "Crescer" },
+  { href: "/admin/vale-presente", label: "Vale-presente", emoji: "🎁", grupo: "Crescer" },
   { href: "/admin/marketing",   label: "Marketing",    emoji: "📣", grupo: "Crescer" },
 
   { href: "/admin/gestao",      label: "Gestão",       emoji: "⚙️",  grupo: "Sistema" },

@@ -29,7 +29,18 @@ const txt = await pg.evaluate(() => document.body.innerText);
 checa('mostra o vendido do mês', /Vendido no mês/i.test(txt));
 checa('mostra o que entrou de verdade', /Entrou de verdade/i.test(txt));
 checa('mostra o que saiu', /Saiu no mês/i.test(txt));
-checa('mostra como entrou', /Como entrou este mês/i.test(txt));
+/*
+ * "Como entrou" só existe quando houve recebimento no mês — a seção nasce
+ * escondida quando não há nenhum, de propósito. Num banco sem movimento isso
+ * é falta de dado, não defeito; mas o teste DIZ que pulou, em vez de aprovar
+ * em silêncio uma seção que ele não chegou a ver.
+ */
+// o `i` importa: o CSS deixa o rótulo em maiúsculas e innerText devolve assim
+if (/Entrou de verdade[\s\S]{0,60}R\$\s?0,00/i.test(txt)) {
+  ok.push('PULADO: nenhum recebimento neste mês, a seção "como entrou" não se aplica');
+} else {
+  checa('mostra como entrou', /Como entrou este mês/i.test(txt));
+}
 checa('tem o gráfico de 6 meses', /Últimos 6 meses/i.test(txt));
 checa('mostra saúde do estoque', /Estoque/i.test(txt) && /Acabando/i.test(txt));
 
