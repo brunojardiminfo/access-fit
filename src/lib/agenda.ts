@@ -48,7 +48,7 @@ export function diaDaAgenda(agora: Date = new Date()): DiaDaAgenda {
 export type PassoDoRoteiro = {
   /** 1 a 7: a ordem em que ele posta. */
   slot: number;
-  tipo: "abertura" | "peca" | "enquete" | "fechamento" | "conversa" | "vale";
+  tipo: "abertura" | "peca" | "enquete" | "fechamento" | "conversa" | "novidade" | "vale";
   etiqueta: string;
   /** O que ele precisa saber para executar sem pensar. */
   instrucao: string;
@@ -211,9 +211,22 @@ export function montarRoteiro(
    * amanhã.
    */
   if (natalAtivo(agora)) {
+    /*
+      DOIS CARDS, NESTA ORDEM, E É A ORDEM QUE FAZ FUNCIONAR.
+      O primeiro não explica nada: anuncia. "Novidade" é o que ainda segura o
+      dedo de quem está passando story, porque promete informação que a pessoa
+      não tem. O segundo explica, e só é lido por quem o primeiro fez parar.
+      Invertido, o explicativo aparece para quem não pediu explicação nenhuma.
+    */
+    passos.push({
+      slot: passos.length + 1, tipo: "novidade", etiqueta: "Novidade",
+      instrucao: "Imagem pronta. Este é o card que faz parar — posta ele primeiro, e o próximo logo em seguida.",
+      texto: "NOVIDADE 🎁 Agora a Access Fit tem vale-presente. O presente que não erra o tamanho — vem ver 👇",
+    });
+
     passos.push({
       slot: passos.length + 1, tipo: "vale", etiqueta: "Vale-presente",
-      instrucao: "Imagem pronta, com o logo. Cola o link de accessfit.com.br/vale-presente no sticker — quem vê isso está decidindo um presente agora.",
+      instrucao: "Vai logo depois da novidade. Cola o link de accessfit.com.br/vale-presente no sticker — quem chegou aqui está decidindo um presente agora.",
       texto: "Quer presentear e não sabe o tamanho dela? 🎁 Vale-presente Access Fit: você escolhe o valor, ela escolhe a peça. Me chama no direct 💛",
     });
   }

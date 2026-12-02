@@ -158,6 +158,68 @@ function pecaPreenchendo(ctx: CanvasRenderingContext2D, foto: HTMLImageElement, 
   ctx.restore();
 }
 
+/**
+ * O enfeite de Natal, por cima de tudo.
+ *
+ * MOLDURA E BRILHOS, NÃO GUIRLANDA. A tentação é pôr pinheiro, sino e boneco
+ * de neve — e aí o story vira cartão de Natal genérico, igual ao de qualquer
+ * loja, e a roupa deixa de ser o assunto. Uma moldura fina dourada e alguns
+ * brilhos dizem "é Natal" em meio segundo sem disputar com a peça.
+ *
+ * OS BRILHOS FICAM NAS BORDAS, nunca no meio: o meio é onde está o corpo da
+ * modelo e o preço. Enfeite em cima da informação é enfeite que atrapalha.
+ *
+ * NEVE NÃO ENTRA. Natal em Porto Alegre é 35 graus — floco de neve numa loja
+ * de roupa fitness de verão é a decoração dizendo uma coisa e a peça dizendo
+ * outra.
+ *
+ * Posições fixas, não sorteadas: dois stories gerados seguidos têm que sair
+ * iguais, senão ele gera de novo achando que mudou alguma coisa.
+ */
+function brilho(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, cor: string) {
+  ctx.save();
+  ctx.fillStyle = cor;
+  ctx.beginPath();
+  // estrela de quatro pontas, desenhada com curvas: lê como brilho, não como asterisco
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x + r * 0.18, y - r * 0.18, x + r, y);
+  ctx.quadraticCurveTo(x + r * 0.18, y + r * 0.18, x, y + r);
+  ctx.quadraticCurveTo(x - r * 0.18, y + r * 0.18, x - r, y);
+  ctx.quadraticCurveTo(x - r * 0.18, y - r * 0.18, x, y - r);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * @param topoDaFoto true quando a foto da peça ocupa o alto da imagem — aí os
+ * brilhos de cima não entram. Brilho dourado sobre a modelo não enfeita, suja:
+ * a peça é o assunto, e nada pode disputar com ela.
+ */
+function enfeitarNatal(ctx: CanvasRenderingContext2D, topoDaFoto = false) {
+  const { ouro, natal } = paleta();
+  if (!natal) return;
+
+  // moldura fina, afastada da borda para não sumir no corte do Instagram
+  ctx.save();
+  ctx.strokeStyle = `${ouro}59`;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(34, 34, L - 68, A - 68, 28);
+  ctx.stroke();
+  ctx.restore();
+
+  const noAlto: [number, number, number, number][] = [
+    [120, 150, 26, 0.85], [205, 92, 13, 0.5], [92, 250, 11, 0.45],
+    [960, 150, 26, 0.85], [875, 92, 13, 0.5], [988, 250, 11, 0.45],
+  ];
+  const embaixo: [number, number, number, number][] = [
+    [110, A - 180, 20, 0.6], [196, A - 110, 11, 0.4],
+    [970, A - 180, 20, 0.6], [884, A - 110, 11, 0.4],
+  ];
+  const brilhos = topoDaFoto ? embaixo : [...noAlto, ...embaixo];
+  for (const [x, y, r, a] of brilhos) brilho(ctx, x, y, r, `${ouro}${Math.round(a * 255).toString(16).padStart(2, "0")}`);
+}
+
 /** Logo no canto e o endereço embaixo — o rodapé é igual nos dois formatos. */
 function assinatura(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null) {
   if (logo) {
@@ -254,6 +316,8 @@ export async function desenharStory(peca: PecaDoStory): Promise<Blob> {
   }
 
   assinatura(ctx, logo);
+
+  enfeitarNatal(ctx, true);
 
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
@@ -403,6 +467,8 @@ export async function desenharEnquete(
   ctx.textAlign = "left";
   assinatura(ctx, logo);
 
+  enfeitarNatal(ctx, true);
+
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b2 => (b2 ? ok(b2) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
 }
@@ -497,6 +563,8 @@ export async function desenharCapa(
 
   ctx.textAlign = "left";
   assinatura(ctx, logo);
+
+  enfeitarNatal(ctx);
 
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
@@ -607,6 +675,86 @@ export async function desenharValePresente(): Promise<Blob> {
 
   ctx.textAlign = "left";
   assinatura(ctx, logo);
+
+  enfeitarNatal(ctx);
+
+  return await new Promise<Blob>((ok, erro) =>
+    canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
+}
+
+/**
+ * O card de novidade: o story que ABRE o assunto.
+ *
+ * POR QUE DOIS CARDS E NÃO UM. O explicativo responde "o que é e por que
+ * vale" — mas só para quem já parou. Este aqui existe para fazer parar: ele
+ * não explica nada, anuncia. "Novidade" é a única palavra que ainda segura o
+ * dedo de quem está passando story, porque promete uma informação que a
+ * pessoa ainda não tem.
+ *
+ * POUCAS PALAVRAS, DE PROPÓSITO. Quem tenta explicar no card de abertura
+ * perde as duas coisas: não para ninguém e não explica direito. Aqui só o
+ * suficiente para a pessoa querer ver o próximo.
+ */
+export async function desenharNovidadeVale(): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = L; canvas.height = A;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  const { ouro: OURO, claro: CLARO, acento: ACENTO } = paleta();
+  pintarFundo(ctx);
+
+  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+
+  // selo de novidade
+  const texto = "NOVIDADE";
+  ctx.font = "900 46px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "8px";
+  const larg = ctx.measureText(texto).width + 90;
+  const sx = (L - larg) / 2, sy = 300, sh = 104;
+  ctx.fillStyle = ACENTO;
+  ctx.beginPath(); ctx.roundRect(sx, sy, larg, sh, 52); ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.textBaseline = "middle";
+  ctx.fillText(texto, L / 2 + 4, sy + sh / 2 + 2);
+  ctx.textBaseline = "alphabetic";
+  ctx.letterSpacing = "0px";
+
+  ctx.fillStyle = "rgba(246,241,230,0.8)";
+  ctx.font = "500 44px Inter, system-ui, sans-serif";
+  ctx.fillText("Agora a Access Fit tem", L / 2, 560);
+
+  ctx.fillStyle = CLARO;
+  escreverCabendo(ctx, "VALE-PRESENTE", L / 2, 700, L - 110, 118);
+
+  // o laço, grande, no lugar de qualquer outra explicação
+  ctx.font = "160px serif";
+  ctx.fillText("🎁", L / 2, 950);
+
+  ctx.fillStyle = OURO;
+  ctx.font = "600 42px Inter, system-ui, sans-serif";
+  ctx.fillText("O presente que não", L / 2, 1120);
+  ctx.fillText("erra o tamanho", L / 2, 1180);
+
+  // a seta para o próximo story: este card não fecha nada, ele abre
+  /*
+    O logo aqui no meio saiu: a assinatura já põe um no rodapé, e dois logos
+    na mesma imagem leem como erro de montagem, não como marca.
+  */
+  ctx.fillStyle = "rgba(246,241,230,0.6)";
+  ctx.font = "700 38px Inter, system-ui, sans-serif";
+  ctx.fillText("vem ver como funciona", L / 2, 1480);
+  ctx.font = "600 64px Inter, system-ui, sans-serif";
+  ctx.fillStyle = `${OURO}cc`;
+  ctx.fillText("↓", L / 2, 1575);
+
+  ctx.textAlign = "left";
+  assinatura(ctx, logo);
+
+  enfeitarNatal(ctx);
 
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
