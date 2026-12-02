@@ -195,6 +195,72 @@ function brilho(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
  * brilhos de cima não entram. Brilho dourado sobre a modelo não enfeita, suja:
  * a peça é o assunto, e nada pode disputar com ela.
  */
+/**
+ * A etiqueta de presente pendurada no canto de cima, à direita.
+ *
+ * O selo de desconto já ocupa a esquerda. Esta é a única coisa que entra
+ * SOBRE a foto, e por isso vai no canto: é onde a peça não está em nenhuma
+ * das fotos do catálogo (a modelo fica centrada). Pendurada por um fio
+ * dourado, inclinada, para ler como etiqueta de presente e não como selo.
+ */
+function etiquetaDePresente(ctx: CanvasRenderingContext2D) {
+  const { acento, ouro, claro, natal } = paleta();
+  if (!natal) return;
+
+  const texto = "🎁 NATAL";
+  ctx.save();
+  ctx.font = "900 36px Inter, system-ui, sans-serif";
+  const larg = ctx.measureText(texto).width + 64;
+  const alt = 92;
+  const px = L - 86, py = 92;
+
+  /*
+   * SEM FIO. A primeira versão pendurava a etiqueta por um fio dourado que
+   * subia até a borda. Sobre a foto aquilo não leu como barbante: leu como
+   * risco. O furo já basta para a forma dizer "etiqueta".
+   */
+  ctx.translate(px, py);
+  ctx.rotate(-7 * Math.PI / 180);
+
+  // a etiqueta propriamente dita, ancorada pelo canto de cima à direita
+  const x = -larg, y = 0;
+  ctx.fillStyle = acento;
+  ctx.beginPath(); ctx.roundRect(x, y, larg, alt, 18); ctx.fill();
+  ctx.strokeStyle = ouro; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(x + 6, y + 6, larg - 12, alt - 12, 13); ctx.stroke();
+  // o furo do barbante
+  ctx.fillStyle = ouro;
+  ctx.beginPath(); ctx.arc(x + larg - 26, y + alt / 2, 8, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = claro;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(texto, x + (larg - 26) / 2, y + alt / 2 + 3);
+  ctx.restore();
+}
+
+/**
+ * A tarja que diz, em uma linha, para que serve a peça em dezembro.
+ *
+ * O story de peça mostrava nome e preço: informação, nenhum motivo. Em
+ * dezembro o motivo é o mesmo para todas as peças, e cabe numa linha.
+ */
+function tarjaDePresente(ctx: CanvasRenderingContext2D, y: number) {
+  const { acento, claro, natal } = paleta();
+  if (!natal) return;
+
+  const texto = "🎄 IDEIA DE PRESENTE";
+  ctx.save();
+  ctx.font = "800 34px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "4px";
+  const larg = ctx.measureText(texto).width + 72;
+  ctx.fillStyle = acento;
+  ctx.beginPath(); ctx.roundRect(64, y, larg, 74, 37); ctx.fill();
+  ctx.fillStyle = claro;
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillText(texto, 64 + 36, y + 39);
+  ctx.restore();
+}
+
 function enfeitarNatal(ctx: CanvasRenderingContext2D, topoDaFoto = false) {
   const { ouro, natal } = paleta();
   if (!natal) return;
@@ -283,7 +349,8 @@ export async function desenharStory(peca: PecaDoStory): Promise<Blob> {
 
   // nome e categoria
   ctx.textBaseline = "alphabetic";
-  let y = Math.round(A * 0.805);
+  // em dezembro entra a tarja de presente: o bloco sobe para caber mais uma linha
+  let y = Math.round(A * (paleta().natal ? 0.775 : 0.805));
   if (peca.categoria) {
     ctx.fillStyle = OURO;
     ctx.font = "700 32px Inter, system-ui, sans-serif";
@@ -317,7 +384,10 @@ export async function desenharStory(peca: PecaDoStory): Promise<Blob> {
 
   assinatura(ctx, logo);
 
+  etiquetaDePresente(ctx);
   enfeitarNatal(ctx, true);
+  // por último: um dos brilhos de baixo cai bem onde a tarja fica
+  tarjaDePresente(ctx, y + 44);
 
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
