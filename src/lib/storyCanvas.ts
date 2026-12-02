@@ -623,7 +623,7 @@ export async function desenharValePresente(): Promise<Blob> {
   ctx.letterSpacing = "0px";
 
   ctx.fillStyle = CLARO;
-  escreverCabendo(ctx, "VALE-PRESENTE", L / 2, 800, L - 110, 104);
+  escreverCabendo(ctx, "VALE-PRESENTE", L / 2, 800, L - 220, 104);
 
   ctx.fillStyle = "rgba(246,241,230,0.75)";
   ctx.font = "500 38px Inter, system-ui, sans-serif";
@@ -728,16 +728,18 @@ export async function desenharNovidadeVale(): Promise<Blob> {
   ctx.fillText("Agora a Access Fit tem", L / 2, 560);
 
   ctx.fillStyle = CLARO;
-  escreverCabendo(ctx, "VALE-PRESENTE", L / 2, 700, L - 110, 118);
+  // a moldura dourada entra a 34px da borda: o título tem de parar antes dela,
+  // senão a palavra encosta no enfeite e o card fica apertado
+  escreverCabendo(ctx, "VALE-PRESENTE", L / 2, 700, L - 220, 118);
 
   // o laço, grande, no lugar de qualquer outra explicação
   ctx.font = "160px serif";
-  ctx.fillText("🎁", L / 2, 950);
+  ctx.fillText("🎁", L / 2, 1000);
 
   ctx.fillStyle = OURO;
   ctx.font = "600 42px Inter, system-ui, sans-serif";
-  ctx.fillText("O presente que não", L / 2, 1120);
-  ctx.fillText("erra o tamanho", L / 2, 1180);
+  ctx.fillText("O presente que não", L / 2, 1190);
+  ctx.fillText("erra o tamanho", L / 2, 1250);
 
   // a seta para o próximo story: este card não fecha nada, ele abre
   /*
