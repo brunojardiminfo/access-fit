@@ -214,8 +214,14 @@ export default function ValePresenteClient({
                   {copiado ? "✓ copiada" : "copiar"}
                 </button>
               </div>
-              <div style={{ color: "rgba(246,241,230,0.6)", fontSize: "0.8rem", marginTop: "0.35rem" }}>
-                Titular: {titular}
+              {/*
+                Dito em voz alta porque é onde a cliente desconfia: o banco vai
+                mostrar o nome da pessoa, não o da loja, e sem este aviso ela
+                acha que errou a chave.
+              */}
+              <div style={{ color: "rgba(246,241,230,0.6)", fontSize: "0.8rem", marginTop: "0.35rem", lineHeight: 1.45 }}>
+                Titular: <strong style={{ color: "rgba(246,241,230,0.85)" }}>{titular}</strong>
+                <br />É esse nome que vai aparecer no seu banco ao confirmar.
               </div>
             </div>
 

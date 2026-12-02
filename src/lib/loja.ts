@@ -19,7 +19,16 @@ export const WHATSAPP_DA_LOJA = "5551986596705";
  */
 export const PIX_DA_LOJA = "51997228290";
 export const PIX_FORMATADO = "(51) 99722-8290";
-export const TITULAR_DO_PIX = "Access Fit";
+/**
+ * O nome que o banco mostra quando a cliente digita a chave.
+ *
+ * TEM DE SER O NOME DA CONTA, não o da loja. O app do banco mostra o titular
+ * real antes de confirmar; se a página disser "Access Fit" e o banco disser
+ * outro nome, a cliente conclui que errou a chave — ou que é golpe — e não
+ * paga. O nome da loja entra entre parênteses só para ligar as duas coisas.
+ */
+export const TITULAR_DO_PIX = "Bruno Jardim Paulino";
+export const TITULAR_EXPLICADO = "Bruno Jardim Paulino (Access Fit)";
 
 /**
  * O link que vai no sticker de link do story.

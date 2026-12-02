@@ -108,6 +108,13 @@ const caixaPix = await pg.evaluate(() => {
 checa('a tela mostra a chave Pix do Bruno', /99722-8290/.test(caixaPix),
       caixaPix.replace(/\n/g, ' ').slice(0, 70) || 'não achei a caixa da chave');
 checa('e não o WhatsApp da loja no lugar dela', !/98659-6705/.test(caixaPix));
+/*
+ * O titular tem de ser o nome da CONTA. O app do banco mostra o titular real
+ * antes de confirmar: se a página disser "Access Fit" e o banco disser outro
+ * nome, a cliente conclui que errou a chave — ou que é golpe — e não paga.
+ */
+checa('o titular é o nome que o banco vai mostrar', /Bruno Jardim Paulino/.test(caixaPix),
+      caixaPix.match(/Titular:[^\n]*/)?.[0] || 'sem titular na caixa');
 
 // ── 2. o voucher não existe antes do Pix ────────────────────────────────
 const cedo = await pg.request.get(`${B}/vale/${codigo}`);
