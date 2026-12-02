@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import ValePresenteClient from "./ValePresenteClient";
-import { PIX_FORMATADO, TITULAR_EXPLICADO } from "@/lib/loja";
+import { PIX_FORMATADO, TITULAR_EXPLICADO, WHATSAPP_DA_LOJA } from "@/lib/loja";
 import { SUGESTOES, VALOR_MINIMO, VALOR_MAXIMO } from "@/lib/valePresente";
 
 export const metadata: Metadata = {
@@ -21,6 +21,7 @@ export default function ValePresentePage() {
     <ValePresenteClient
       pix={PIX_FORMATADO}
       titular={TITULAR_EXPLICADO}
+      whats={WHATSAPP_DA_LOJA}
       sugestoes={SUGESTOES}
       minimo={VALOR_MINIMO}
       maximo={VALOR_MAXIMO}

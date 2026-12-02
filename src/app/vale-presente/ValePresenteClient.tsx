@@ -34,9 +34,10 @@ const rotulo = {
  * chegou e ninguém sabe de quem é.
  */
 export default function ValePresenteClient({
-  pix, titular, sugestoes, minimo, maximo,
+  pix, titular, whats, sugestoes, minimo, maximo,
 }: {
-  pix: string; titular: string; sugestoes: number[]; minimo: number; maximo: number;
+  pix: string; titular: string; whats: string;
+  sugestoes: number[]; minimo: number; maximo: number;
 }) {
   const [passo, setPasso] = useState<1 | 2 | 3>(1);
   const [form, setForm] = useState({
@@ -231,11 +232,38 @@ export default function ValePresenteClient({
               <li>Assim que eu confirmar, te envio o voucher com o código.</li>
             </ol>
 
-            <p style={{ color: "rgba(246,241,230,0.55)", fontSize: "0.78rem", lineHeight: 1.5, margin: 0 }}>
+            <p style={{ color: "rgba(246,241,230,0.55)", fontSize: "0.78rem", lineHeight: 1.5, margin: "0 0 1rem" }}>
               {/* Dito antes de ela perguntar: a espera é a parte que gera dúvida. */}
               O voucher sai depois que o Pix aparece na conta — normalmente no
               mesmo dia. Seu pedido já está registrado aqui com seu nome.
             </p>
+
+            {/*
+              O atalho para quem tem pressa — e o alívio para quem não tem.
+              A mensagem já vai com nome e valor: sem isso chega um "oi, fiz o
+              Pix" e a loja precisa de duas mensagens para descobrir qual
+              pedido é, justamente quando a pessoa está esperando.
+              As duas frases juntas importam: oferecer só o botão faria quem
+              não mandar mensagem achar que o pedido dela ficou parado.
+            */}
+            <div style={{ borderTop: "1px solid rgba(232,199,102,0.2)", paddingTop: "1rem" }}>
+              <p style={{ color: "rgba(246,241,230,0.82)", fontSize: "0.85rem", lineHeight: 1.55, margin: "0 0 0.7rem" }}>
+                Quer agilizar? Me manda o comprovante no WhatsApp que eu confirmo
+                na hora. <strong>Se preferir, é só aguardar</strong> — eu confiro
+                o Pix e te envio o voucher do mesmo jeito.
+              </p>
+              <a
+                href={`https://wa.me/${whats}?text=${encodeURIComponent(
+                  `Oi! Fiz o Pix do vale-presente de ${moeda(Number(valor))} — ${form.nome.trim()}. Segue o comprovante 🎁`)}`}
+                target="_blank" rel="noopener noreferrer"
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem",
+                  backgroundColor: "#25D366", color: "#fff", fontWeight: 900, fontSize: "0.9rem",
+                  padding: "0.8rem", borderRadius: "0.8rem", textDecoration: "none",
+                }}>
+                📱 Enviar o comprovante no WhatsApp
+              </a>
+            </div>
           </div>
         )}
 

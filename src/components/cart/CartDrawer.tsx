@@ -11,6 +11,16 @@ export default function CartDrawer() {
   const { items, isOpen, closeCart, removeItem, updateQuantity, total, couponCode, couponDiscount, setCoupon, clearCoupon } = useCart();
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState("");
+  /**
+   * O vale-presente entra pelo mesmo campo do cupom, mas não é desconto.
+   *
+   * Fica em estado próprio porque o desconto do cupom só vale para peça a
+   * preço cheio — e o vale é dinheiro: abate do total inteiro, inclusive de
+   * peça em SALE. Misturar os dois faria a conta da tela não bater com a do
+   * servidor, que é o pior jeito de errar: a cliente vê um número no carrinho
+   * e outro no pedido.
+   */
+  const [vale, setVale] = useState<{ codigo: string; valor: number } | null>(null);
   const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   if (!isOpen) return null;
@@ -36,7 +46,15 @@ export default function CartDrawer() {
     setCheckingCoupon(false);
     if (res.ok) {
       const data = await res.json();
-      setCoupon(data.code, data.discount);
+      if (data.tipo === "vale") {
+        // o código viaja como couponCode (é o que o checkout manda), mas com
+        // desconto zero: quem transforma o vale em pagamento é o servidor
+        setVale({ codigo: data.code, valor: data.valor });
+        setCoupon(data.code, 0);
+      } else {
+        setVale(null);
+        setCoupon(data.code, data.discount);
+      }
     } else {
       const data = await res.json();
       setCouponError(data.error || "Cupom inválido");
@@ -46,6 +64,7 @@ export default function CartDrawer() {
   const removeCoupon = () => {
     setCouponInput("");
     clearCoupon();
+    setVale(null);
     setCouponError("");
   };
 
@@ -180,6 +199,34 @@ export default function CartDrawer() {
               <span style={{ color: "var(--text-sub)", fontWeight: 700 }}>Total</span>
               <span style={{ color: "var(--gold)", fontWeight: 900, fontSize: "1.15rem" }}>{formatCurrency(totalFinal)}</span>
             </div>
+
+            {/*
+              O vale aparece ABAIXO do total, não como desconto acima dele.
+              O pedido vale o que vale; o vale é pagamento adiantado, e o que
+              muda é quanto ela ainda precisa pagar. Mostrar como desconto
+              diria à cliente que a compra é menor do que é.
+            */}
+            {vale && (
+              <div style={{ backgroundColor: "rgba(95,211,122,0.1)", border: "1px solid rgba(95,211,122,0.3)", borderRadius: "0.625rem", padding: "0.6rem 0.75rem", margin: "0.5rem 0 0.75rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ color: "#5fd37a", fontSize: "0.8rem", fontWeight: 700 }}>
+                    🎁 Vale-presente {vale.codigo}
+                  </span>
+                  <span style={{ color: "#5fd37a", fontWeight: 800 }}>-{formatCurrency(Math.min(vale.valor, totalFinal))}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "0.35rem" }}>
+                  <span style={{ color: "var(--text-sub)", fontSize: "0.82rem", fontWeight: 700 }}>Você ainda paga</span>
+                  <span style={{ color: "var(--gold)", fontWeight: 900 }}>
+                    {formatCurrency(Math.max(0, totalFinal - vale.valor))}
+                  </span>
+                </div>
+                {vale.valor > totalFinal + 0.005 && (
+                  <p style={{ color: "var(--text-muted)", fontSize: "0.72rem", marginTop: "0.35rem" }}>
+                    Sobram {formatCurrency(vale.valor - totalFinal)} do vale — ficam de saldo para a próxima.
+                  </p>
+                )}
+              </div>
+            )}
             <p style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginBottom: "1rem" }}>Frete calculado no checkout</p>
 
             <Link href="/checkout" onClick={closeCart} style={{ display: "block", width: "100%", backgroundColor: "var(--gold)", color: "#16110b", textAlign: "center", fontWeight: 900, padding: "0.875rem", borderRadius: "0.75rem", textDecoration: "none", fontSize: "0.95rem", boxShadow: "0 4px 14px var(--border)" }}>
