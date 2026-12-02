@@ -4,8 +4,8 @@
  * Os outros testes de story olham a tela: botão presente, texto certo. A
  * camada de Natal não está na tela — está dentro do JPEG. Se natalAtivo()
  * voltar false por um erro de fuso, ou se alguém reordenar o desenho e um
- * brilho cobrir a tarja, nenhum teste de tela reclama e o story sai sem
- * Natal em plena véspera.
+ * brilho cair em cima do enfeite, nenhum teste de tela reclama e o story
+ * sai sem Natal em plena véspera.
  *
  * Então aqui a imagem é decodificada e os pixels são contados nas duas
  * regiões onde o vermelho tem de estar. É o único jeito de a falha aparecer.
@@ -66,7 +66,10 @@ const pixels = await pg.evaluate(async (dados) => {
   return {
     largura: img.width, altura: img.height,
     etiqueta: contar(760, 100, 260, 110),   // canto de cima à direita
-    tarja: contar(70, 1660, 500, 130),      // embaixo, à esquerda do logo
+    // embaixo não tem nada vermelho: a tarja "ideia de presente" saiu a
+    // pedido dele. A amostra fica como guarda de que o rodapé continua
+    // limpo — era ali que um brilho caía em cima do enfeite.
+    rodape: contar(70, 1660, 500, 130)
   };
 }, b64);
 
@@ -77,18 +80,18 @@ if (esperaNatal) {
   /*
    * Os limiares são frouxos de propósito: o que importa é "há vermelho de
    * Natal aqui", não quantos pixels. Um limiar justo quebraria ao mudar uma
-   * palavra da tarja, e aí o teste viraria barulho em vez de aviso.
+   * palavra do enfeite, e aí o teste viraria barulho em vez de aviso.
    */
   checa('a etiqueta de presente está na imagem', pixels.etiqueta > 0.15,
         `${(pixels.etiqueta * 100).toFixed(0)}% de vermelho no canto`);
-  checa('a tarja "ideia de presente" está na imagem', pixels.tarja > 0.15,
-        `${(pixels.tarja * 100).toFixed(0)}% de vermelho embaixo`);
+  checa('o rodapé do story fica limpo', pixels.rodape < 0.05,
+        `${(pixels.rodape * 100).toFixed(0)}% de vermelho embaixo`);
 } else {
   // fora de dezembro o enfeite NÃO pode aparecer: o story volta ao normal sozinho
   checa('fora do Natal não tem etiqueta', pixels.etiqueta < 0.05,
         `${(pixels.etiqueta * 100).toFixed(0)}%`);
-  checa('fora do Natal não tem tarja', pixels.tarja < 0.05,
-        `${(pixels.tarja * 100).toFixed(0)}%`);
+  checa('fora do Natal o rodapé também fica limpo', pixels.rodape < 0.05,
+        `${(pixels.rodape * 100).toFixed(0)}%`);
 }
 
 console.log(`janela de Natal: ${esperaNatal ? 'sim' : 'não'}`);

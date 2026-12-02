@@ -256,29 +256,6 @@ function etiquetaDePresente(ctx: CanvasRenderingContext2D) {
   ctx.restore();
 }
 
-/**
- * A tarja que diz, em uma linha, para que serve a peça em dezembro.
- *
- * O story de peça mostrava nome e preço: informação, nenhum motivo. Em
- * dezembro o motivo é o mesmo para todas as peças, e cabe numa linha.
- */
-function tarjaDePresente(ctx: CanvasRenderingContext2D, y: number) {
-  const { acento, claro, natal } = paleta();
-  if (!natal) return;
-
-  const texto = "🎄 IDEIA DE PRESENTE";
-  ctx.save();
-  ctx.font = "800 34px Inter, system-ui, sans-serif";
-  ctx.letterSpacing = "4px";
-  const larg = ctx.measureText(texto).width + 72;
-  ctx.fillStyle = acento;
-  ctx.beginPath(); ctx.roundRect(64, y, larg, 74, 37); ctx.fill();
-  ctx.fillStyle = claro;
-  ctx.textAlign = "left"; ctx.textBaseline = "middle";
-  ctx.fillText(texto, 64 + 36, y + 39);
-  ctx.restore();
-}
-
 function enfeitarNatal(ctx: CanvasRenderingContext2D, topoDaFoto = false) {
   const { ouro, natal } = paleta();
   if (!natal) return;
@@ -367,8 +344,7 @@ export async function desenharStory(peca: PecaDoStory): Promise<Blob> {
 
   // nome e categoria
   ctx.textBaseline = "alphabetic";
-  // em dezembro entra a tarja de presente: o bloco sobe para caber mais uma linha
-  let y = Math.round(A * (paleta().natal ? 0.775 : 0.805));
+  let y = Math.round(A * 0.805);
   if (peca.categoria) {
     ctx.fillStyle = OURO;
     ctx.font = "700 32px Inter, system-ui, sans-serif";
@@ -404,8 +380,6 @@ export async function desenharStory(peca: PecaDoStory): Promise<Blob> {
 
   etiquetaDePresente(ctx);
   enfeitarNatal(ctx, true);
-  // por último: um dos brilhos de baixo cai bem onde a tarja fica
-  tarjaDePresente(ctx, y + 44);
 
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
