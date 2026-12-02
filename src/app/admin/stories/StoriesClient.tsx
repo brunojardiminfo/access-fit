@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { desenharStory, desenharEnquete, desenharCapa, desenharValePresente, enviarStory } from "@/lib/storyCanvas";
+import { desenharStory, desenharEnquete, desenharCapa, desenharValePresente, desenharNovidadeVale, enviarStory } from "@/lib/storyCanvas";
 import { whatsDaPeca, whatsDaEnquete } from "@/lib/loja";
 
 type Peca = {
@@ -134,16 +134,17 @@ export default function StoriesClient({
     setOcupado(null);
   };
 
-  /** O story do vale-presente: imagem própria, sem peça nenhuma. */
+  /** Os dois stories do vale: o que anuncia e o que explica. */
   const gerarVale = async (passo: Passo) => {
     setAviso(""); setOcupado(`vale-${passo.slot}`);
     try {
-      const blob = await desenharValePresente();
-      const onde = await enviarStory(blob, "vale-presente-access-fit");
+      const novidade = passo.tipo === "novidade";
+      const blob = novidade ? await desenharNovidadeVale() : await desenharValePresente();
+      const onde = await enviarStory(blob, novidade ? "novidade-vale-access-fit" : "vale-presente-access-fit");
       setAviso(onde === "compartilhado"
         ? "Imagem gerada — escolhe o Instagram e cola o link do vale no sticker."
         : "Imagem baixada. Posta e cola o link accessfit.com.br/vale-presente no sticker.");
-      await registrar(passo.slot, "vale", null);
+      await registrar(passo.slot, passo.tipo, null);
     } catch (e) {
       setAviso(`Não deu para gerar: ${(e as Error).message}`);
     }
@@ -279,9 +280,9 @@ export default function StoriesClient({
                             {ocupado === p.id ? "montando…" : "Gerar imagem"}
                           </button>
                         )}
-                        {passo.tipo === "vale" && (
+                        {(passo.tipo === "vale" || passo.tipo === "novidade") && (
                           <button onClick={() => gerarVale(passo)} disabled={ocupado === `vale-${passo.slot}`}
-                            data-passo="vale"
+                            data-passo={passo.tipo}
                             style={{ ...BOTAO, backgroundColor: "#b3202f", color: "#fff" }}>
                             {ocupado === `vale-${passo.slot}` ? "montando…" : "Gerar imagem"}
                           </button>

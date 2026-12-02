@@ -97,6 +97,19 @@ const noNatal = (() => { const d = new Date(Date.now() - 3 * 3600000);
   return d.getUTCMonth() === 11 && d.getUTCDate() <= 25; })();
 if (noNatal) {
   checa('o roteiro traz o vale-presente no Natal', await bVale.count() === 1, `${await bVale.count()}`);
+  const bNov = pg.locator('button[data-passo="novidade"]');
+  checa('e o card de novidade que abre a dupla', await bNov.count() === 1, `${await bNov.count()}`);
+  /*
+   * A novidade ANTES do explicativo: o primeiro card faz parar, o segundo
+   * explica. Invertido, a explicação aparece para quem não pediu explicação.
+   */
+  const ordemVale = await pg.evaluate(() => {
+    const t = document.body.innerText.toUpperCase();
+    return { nov: t.indexOf('NOVIDADE'), vale: t.lastIndexOf('VALE-PRESENTE') };
+  });
+  checa('a novidade vem antes do explicativo',
+        ordemVale.nov > 0 && ordemVale.nov < ordemVale.vale,
+        `novidade ${ordemVale.nov} · vale ${ordemVale.vale}`);
   /*
    * Antes do fechamento, nunca depois: o fechamento manda a seguidora para o
    * direct, e o vale é o motivo pelo qual quem não ia comprar nada chama em
