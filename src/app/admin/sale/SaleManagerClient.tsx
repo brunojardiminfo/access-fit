@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DIAS_PARA_SALE, diasParada, foiReposta, paradaDesde } from "@/lib/saleHelper";
 
 interface Product {
@@ -30,6 +30,17 @@ export default function SaleManagerClient({
   activeSaleProducts,
 }: Props) {
   const [activeTab, setActiveTab] = useState<"upcoming" | "active">("upcoming");
+
+  /**
+   * O encerramento da promoção em lote.
+   *
+   * O painel só sabe ligar desconto peça a peça, e foi por isso que a Black
+   * November continuou no ar depois de acabar: desligar custava 60 cliques, e
+   * ninguém faz 60 cliques. O aviso só aparece quando há promoção no ar.
+   */
+  const [promo, setPromo] = useState<{ total: number; paradas: number; recentes: number; media: number; maior: number } | null>(null);
+  const [encerrando, setEncerrando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -87,6 +98,33 @@ export default function SaleManagerClient({
       style: "currency",
       currency: "BRL",
     });
+  };
+
+  const lerPromo = () =>
+    fetch("/api/admin/sale/encerrar")
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => setPromo(d && d.total > 0 ? d : null))
+      .catch(() => {});
+
+  useEffect(() => { lerPromo(); }, []);
+
+  const encerrar = async (manterParadas: boolean) => {
+    setEncerrando(true);
+    const r = await fetch("/api/admin/sale/encerrar", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ manterParadas }),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      setMessage(`✅ ${d.encerradas} peça(s) voltaram ao preço de tabela${d.mantidas ? `, e ${d.mantidas} seguem em liquidação` : ""}.`);
+      setConfirmando(false);
+      await lerPromo();
+      // a lista da tela precisa refletir o que acabou de mudar
+      if (typeof window !== "undefined") window.location.reload();
+    } else {
+      setMessage("❌ Não consegui encerrar agora.");
+    }
+    setEncerrando(false);
   };
 
   const handleSearch = async (query: string) => {
@@ -435,6 +473,55 @@ export default function SaleManagerClient({
           }}
         >
           {message}
+        </div>
+      )}
+
+      {/* ── Encerrar a promoção, quando há promoção no ar ── */}
+      {promo && (
+        <div style={{
+          backgroundColor: "#fff8e1", border: "1px solid rgba(184,137,26,0.45)",
+          borderRadius: "0.875rem", padding: "1rem 1.1rem", marginBottom: "1.5rem",
+        }}>
+          <div style={{ color: "#5a4a2a", fontSize: "0.87rem", lineHeight: 1.55 }}>
+            <strong>{promo.total} peças estão com desconto agora</strong> — média de {promo.media}%,
+            maior de {promo.maior}%. {promo.paradas > 0 && (
+              <>Dessas, <strong>{promo.paradas}</strong> estão paradas há mais de {DIAS_PARA_SALE} dias.</>
+            )}
+          </div>
+          {/*
+            Dito antes de ele clicar: o sistema grava Black e liquidação no
+            mesmo campo, então "tirar só os da Black" não existe. O que existe
+            é a diferença de fato — peça encalhada tem motivo próprio para
+            seguir com desconto, campanha nenhuma.
+          */}
+          <div style={{ color: "#9a8060", fontSize: "0.78rem", marginTop: "0.4rem", lineHeight: 1.5 }}>
+            O sistema não separa desconto de campanha de desconto de peça encalhada: é o mesmo campo.
+            Só o preço de tabela volta a valer — nenhum valor é alterado.
+          </div>
+
+          {!confirmando ? (
+            <button onClick={() => setConfirmando(true)}
+              style={{ marginTop: "0.8rem", backgroundColor: "#b8891a", color: "#fff", border: "none", borderRadius: "0.6rem", padding: "0.55rem 1.1rem", fontWeight: 800, fontSize: "0.8rem", cursor: "pointer" }}>
+              Encerrar a promoção
+            </button>
+          ) : (
+            <div style={{ marginTop: "0.8rem", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              <button onClick={() => encerrar(false)} disabled={encerrando}
+                style={{ backgroundColor: "#c04040", color: "#fff", border: "none", borderRadius: "0.6rem", padding: "0.55rem 1.1rem", fontWeight: 800, fontSize: "0.8rem", cursor: encerrando ? "wait" : "pointer" }}>
+                {encerrando ? "…" : `Tirar de todas as ${promo.total}`}
+              </button>
+              {promo.paradas > 0 && promo.recentes > 0 && (
+                <button onClick={() => encerrar(true)} disabled={encerrando}
+                  style={{ backgroundColor: "#fff", color: "#5a4a2a", border: "1px solid rgba(140,100,20,0.3)", borderRadius: "0.6rem", padding: "0.55rem 1.1rem", fontWeight: 700, fontSize: "0.8rem", cursor: encerrando ? "wait" : "pointer" }}>
+                  Tirar só das {promo.recentes} que não estão encalhadas
+                </button>
+              )}
+              <button onClick={() => setConfirmando(false)}
+                style={{ background: "none", border: "none", color: "#9a8060", fontSize: "0.78rem", textDecoration: "underline", cursor: "pointer" }}>
+                cancelar
+              </button>
+            </div>
+          )}
         </div>
       )}
 

@@ -11,13 +11,14 @@ export const WHATSAPP_DA_LOJA = "5551986596705";
 /**
  * A chave Pix que aparece na página do vale-presente.
  *
- * É o celular da loja, o mesmo que já está publicado como contato. ELE TEM DE
- * CONFERIR ANTES DE DIVULGAR: chave errada não dá erro em lugar nenhum — o
- * dinheiro simplesmente cai na conta de outra pessoa, e quem descobre é a
- * cliente, depois de pagar.
+ * NÃO É O NÚMERO DO WHATSAPP DA LOJA. São dois números diferentes, e eu
+ * cheguei a trocar um pelo outro: o Pix cai no 51997228290, enquanto o
+ * 51986596705 é o WhatsApp de atendimento (WHATSAPP_DA_LOJA, acima). Chave
+ * errada não dá erro em lugar nenhum — o dinheiro cai na conta de outra
+ * pessoa, e quem descobre é a cliente, depois de pagar.
  */
-export const PIX_DA_LOJA = "51986596705";
-export const PIX_FORMATADO = "(51) 98659-6705";
+export const PIX_DA_LOJA = "51997228290";
+export const PIX_FORMATADO = "(51) 99722-8290";
 export const TITULAR_DO_PIX = "Access Fit";
 
 /**
