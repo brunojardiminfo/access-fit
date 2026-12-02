@@ -35,6 +35,8 @@ model User {
   crmTasks          CrmTask[]
   credits           CustomerCredit[]
   parceria          Parceira[]
+  valesComprados           ValePresente[] @relation("ValesComprados")
+  valesUsados              ValePresente[] @relation("ValesUsados")
 }
 
 model Account {
@@ -666,4 +668,41 @@ model StoryPost {
 
   @@index([postedAt])
   @@index([productId, postedAt])
+}
+
+// Vale-presente: o pedido de compra e, depois de aprovado, o voucher.
+//
+// POR QUE NÃO VIRA CRÉDITO NA HORA. Quem compra não é quem usa: ele presenteia
+// alguém. Creditar na conta do comprador faria o saldo aparecer para a pessoa
+// errada. O crédito só nasce quando a presenteada aparece para gastar — aí o
+// valor entra na conta DELA, pelo motor de crédito que já existe.
+//
+// E SÓ DEPOIS DO PIX CAIR. O status começa em "pendente" e só ele muda para
+// "emitido", conferindo o extrato. Emitir sozinho na hora do pedido seria dar
+// o voucher antes de receber.
+model ValePresente {
+  id          String    @id @default(cuid())
+  // O código que vai no voucher. Curto para ser ditado no WhatsApp.
+  codigo      String    @unique
+  valor       Float
+  // "pendente" (esperando o Pix) | "emitido" | "usado" | "cancelado"
+  status      String    @default("pendente")
+
+  // Quem comprou — cadastrado no mesmo User das clientes.
+  compradorId String
+  comprador   User      @relation("ValesComprados", fields: [compradorId], references: [id], onDelete: Cascade)
+  // Para quem é, quando ele disser. Só texto: a presenteada pode não existir
+  // no sistema ainda, e exigir cadastro dela mataria o presente surpresa.
+  paraQuem    String?
+  mensagem    String?
+
+  // Quem gastou, quando gastar.
+  usadoPorId  String?
+  usadoPor    User?     @relation("ValesUsados", fields: [usadoPorId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime  @default(now())
+  emitidoEm   DateTime?
+  usadoEm     DateTime?
+
+  @@index([status, createdAt])
 }
