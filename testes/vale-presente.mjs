@@ -78,6 +78,37 @@ const cliente = sql(`select name || '|' || coalesce(phone,'-') || '|' || coalesc
 checa('e cadastra a cliente com aniversário e telefone',
       cliente.includes('51999887766') && cliente.includes('1990-05-14'), cliente);
 
+/*
+ * A CHAVE PIX NA TELA É A CERTA.
+ * Eu já troquei o Pix pelo WhatsApp da loja uma vez. Chave errada não dá erro
+ * em lugar nenhum: o dinheiro cai na conta de outra pessoa e quem descobre é
+ * a cliente, depois de pagar. Por isso é asserção, não revisão de código.
+ */
+await pg.goto(`${B}/vale-presente`, { waitUntil: 'networkidle' });
+await pg.waitForTimeout(600);
+await pg.fill('input[autocomplete=name]', `Conferindo Pix ${marca}`);
+await pg.fill('input[type=email]', `pix.${marca}@vale.local`);
+await pg.fill('input[type=tel]', '51999887766');
+await pg.fill('input[type=date]', '1990-05-14');
+await pg.click('button:has-text("Continuar")');
+await pg.waitForTimeout(400);
+await pg.click('button:has-text("R$ 100")');
+await pg.click('button:has-text("Ir para o pagamento")');
+await pg.waitForTimeout(1500);
+/*
+ * Olha SÓ a caixa do pagamento, não a página inteira: o rodapé da loja e o
+ * botão flutuante mostram o WhatsApp de atendimento, e é certo que mostrem.
+ * A pergunta é qual número está escrito como CHAVE.
+ */
+const caixaPix = await pg.evaluate(() => {
+  const titulo = [...document.querySelectorAll('*')]
+    .filter(e => e.children.length === 0 && /Chave Pix/i.test(e.textContent || ''))[0];
+  return titulo?.parentElement?.innerText || '';
+});
+checa('a tela mostra a chave Pix do Bruno', /99722-8290/.test(caixaPix),
+      caixaPix.replace(/\n/g, ' ').slice(0, 70) || 'não achei a caixa da chave');
+checa('e não o WhatsApp da loja no lugar dela', !/98659-6705/.test(caixaPix));
+
 // ── 2. o voucher não existe antes do Pix ────────────────────────────────
 const cedo = await pg.request.get(`${B}/vale/${codigo}`);
 checa('o voucher não abre com o vale pendente', cedo.status() === 404, `HTTP ${cedo.status()}`);
@@ -158,7 +189,7 @@ checa('nenhum erro de JavaScript', quebras.length === 0, quebras[0] || '');
 
 // limpeza
 sql(`delete from "CustomerCredit" where "userId"='${ganhadora}';
-     delete from "ValePresente" where codigo='${codigo}';
+     delete from "ValePresente" where "compradorId" in (select id from "User" where email like '%@vale.local');
      delete from "User" where email like '%@vale.local'`);
 
 await b.close();
