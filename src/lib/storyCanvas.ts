@@ -501,3 +501,113 @@ export async function desenharCapa(
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
 }
+
+/**
+ * O story do vale-presente.
+ *
+ * O QUE ELE PRECISA VENCER. Quem assiste não está procurando vale-presente —
+ * está passando o dedo. A primeira linha tem que nomear o problema que ela
+ * TEM ("não sei o tamanho dela") antes de oferecer a solução, senão "vale-
+ * presente" lê como anúncio e some no próximo toque.
+ *
+ * TRÊS MOTIVOS, NÃO SETE. A tela do story some em cinco segundos; lista longa
+ * não é lida, é pulada. Ficaram os três que respondem as três objeções reais:
+ * erro de tamanho, prazo e como entregar.
+ *
+ * O ENDEREÇO APARECE ESCRITO, porque nem todo story leva link e o print
+ * circula no WhatsApp depois — onde não existe "arrasta pra cima".
+ */
+export async function desenharValePresente(): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = L; canvas.height = A;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  const { ouro: OURO, claro: CLARO } = paleta();
+  pintarFundo(ctx);
+
+  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+
+  if (logo) {
+    const d = 190;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(L / 2, 300, d / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, (L - d) / 2, 300 - d / 2, d, d);
+    ctx.restore();
+    ctx.strokeStyle = `${OURO}66`;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(L / 2, 300, d / 2 + 12, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // o problema dela, antes da solução
+  ctx.fillStyle = "rgba(246,241,230,0.85)";
+  ctx.font = "600 44px Inter, system-ui, sans-serif";
+  ctx.fillText("Quer presentear e não sabe", L / 2, 520);
+  ctx.fillText("o tamanho dela?", L / 2, 578);
+
+  ctx.fillStyle = OURO;
+  ctx.font = "700 30px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "10px";
+  ctx.fillText("A SOLUÇÃO É", L / 2, 690);
+  ctx.letterSpacing = "0px";
+
+  ctx.fillStyle = CLARO;
+  escreverCabendo(ctx, "VALE-PRESENTE", L / 2, 800, L - 110, 104);
+
+  ctx.fillStyle = "rgba(246,241,230,0.75)";
+  ctx.font = "500 38px Inter, system-ui, sans-serif";
+  ctx.fillText("Você escolhe o valor.", L / 2, 880);
+  ctx.fillText("Ela escolhe a peça.", L / 2, 932);
+
+  // os três motivos
+  const motivos = [
+    "Sem risco de errar o tamanho",
+    "Ela usa quando quiser",
+    "Você entrega do seu jeito",
+  ];
+  /*
+    Os três ✓ numa coluna só.
+    Centrar cada linha sozinha deixava os ✓ em três posições diferentes — o
+    olho lê isso como desleixo antes de ler o texto. O bloco inteiro é
+    centrado pela linha mais larga, e dentro dele tudo alinha à esquerda.
+  */
+  ctx.font = "600 40px Inter, system-ui, sans-serif";
+  const maisLarga = Math.max(...motivos.map(m => ctx.measureText(m).width));
+  const x0 = (L - (maisLarga + 62)) / 2;
+
+  ctx.textAlign = "left";
+  let y = 1070;
+  for (const m of motivos) {
+    ctx.fillStyle = OURO;
+    ctx.font = "900 40px Inter, system-ui, sans-serif";
+    ctx.fillText("✓", x0, y);
+    ctx.fillStyle = "rgba(246,241,230,0.92)";
+    ctx.font = "600 40px Inter, system-ui, sans-serif";
+    ctx.fillText(m, x0 + 62, y);
+    y += 86;
+  }
+  ctx.textAlign = "center";
+
+  // a chamada
+  const cy = 1430, h = 120;
+  ctx.fillStyle = OURO;
+  ctx.beginPath(); ctx.roundRect(110, cy, L - 220, h, 60); ctx.fill();
+  ctx.fillStyle = "#2a1008";
+  ctx.font = "900 44px Inter, system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.fillText("PEÇA O SEU NO DIRECT", L / 2, cy + h / 2 + 2);
+  ctx.textBaseline = "alphabetic";
+
+  ctx.fillStyle = "rgba(246,241,230,0.7)";
+  ctx.font = "600 34px Inter, system-ui, sans-serif";
+  ctx.fillText("ou em accessfit.com.br/vale-presente", L / 2, cy + h + 72);
+
+  ctx.textAlign = "left";
+  assinatura(ctx, logo);
+
+  return await new Promise<Blob>((ok, erro) =>
+    canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
+}

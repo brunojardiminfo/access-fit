@@ -1,4 +1,5 @@
 import { bastidorDoDia, type PecaDaPauta } from "@/lib/pauta";
+import { natalAtivo } from "@/lib/natal";
 
 /**
  * A agenda da semana: que categoria em que dia, e o roteiro de cada dia.
@@ -47,7 +48,7 @@ export function diaDaAgenda(agora: Date = new Date()): DiaDaAgenda {
 export type PassoDoRoteiro = {
   /** 1 a 7: a ordem em que ele posta. */
   slot: number;
-  tipo: "abertura" | "peca" | "enquete" | "fechamento" | "conversa";
+  tipo: "abertura" | "peca" | "enquete" | "fechamento" | "conversa" | "vale";
   etiqueta: string;
   /** O que ele precisa saber para executar sem pensar. */
   instrucao: string;
@@ -195,6 +196,25 @@ export function montarRoteiro(
       instrucao: "Põe a enquete do Instagram por cima, opções 1 e 2. Quem responde faz o story de amanhã alcançar mais gente.",
       texto: "Qual dessas duas você levaria? 👇 (a mais votada eu posto amanhã com um mimo)",
       duelo,
+    });
+  }
+
+  /**
+   * O vale-presente entra no roteiro enquanto o Natal durar.
+   *
+   * ANTES DO FECHAMENTO, não depois: o fechamento manda ela para o direct, e
+   * o vale é justamente o motivo pelo qual alguém que não ia comprar nada
+   * chama no direct em dezembro. Invertido, ela sai antes de saber que existe.
+   *
+   * UMA VEZ POR DIA, não a cada peça: anúncio repetido dentro da mesma
+   * sequência de stories é o que faz a seguidora pular a sequência inteira
+   * amanhã.
+   */
+  if (natalAtivo(agora)) {
+    passos.push({
+      slot: passos.length + 1, tipo: "vale", etiqueta: "Vale-presente",
+      instrucao: "Imagem pronta, com o logo. Cola o link de accessfit.com.br/vale-presente no sticker — quem vê isso está decidindo um presente agora.",
+      texto: "Quer presentear e não sabe o tamanho dela? 🎁 Vale-presente Access Fit: você escolhe o valor, ela escolhe a peça. Me chama no direct 💛",
     });
   }
 

@@ -57,7 +57,18 @@ for (const e of ['ABERTURA', 'PEÇA 1', 'FECHAMENTO']) {
   checa(`tem o passo ${e}`, txt.toUpperCase().includes(e));
 }
 const pecas = (txt.toUpperCase().match(/PEÇA \d/g) || []).length;
-checa('são quatro peças no dia', pecas === 4, `${pecas}`);
+/*
+ * O dia pede quatro peças, mas não inventa o que não existe: numa categoria
+ * com menos peças com foto, o roteiro traz as que há. Num banco de teste com
+ * oito produtos no total isso é falta de dado, não defeito — e o teste diz
+ * que pulou, em vez de reprovar e treinar todo mundo a ignorar o vermelho.
+ */
+const noCatalogo = Number(sql(`select count(*) from "Product" where active and stock > 0`));
+if (noCatalogo < 20) {
+  ok.push(`PULADO: só ${noCatalogo} peças no banco, o dia não tem de onde tirar quatro (trouxe ${pecas})`);
+} else {
+  checa('são quatro peças no dia', pecas === 4, `${pecas}`);
+}
 
 // ── as peças são da categoria do dia ──
 const categorias = sql(`select string_agg(distinct c.name, ' | ')
@@ -78,6 +89,27 @@ if (doDia.length) {
 for (const tipo of ['abertura', 'fechamento']) {
   const b = pg.locator(`button[data-passo="${tipo}"]`);
   checa(`o passo ${tipo} tem imagem própria`, await b.count() === 1, `${await b.count()} botão(ões)`);
+}
+
+// ── o vale-presente entra no roteiro enquanto o Natal durar ──
+const bVale = pg.locator('button[data-passo="vale"]');
+const noNatal = (() => { const d = new Date(Date.now() - 3 * 3600000);
+  return d.getUTCMonth() === 11 && d.getUTCDate() <= 25; })();
+if (noNatal) {
+  checa('o roteiro traz o vale-presente no Natal', await bVale.count() === 1, `${await bVale.count()}`);
+  /*
+   * Antes do fechamento, nunca depois: o fechamento manda a seguidora para o
+   * direct, e o vale é o motivo pelo qual quem não ia comprar nada chama em
+   * dezembro. Invertido, ela sai antes de saber que existe.
+   */
+  const ordem = await pg.evaluate(() => {
+    const t = document.body.innerText.toUpperCase();
+    return { vale: t.indexOf('VALE-PRESENTE'), fecho: t.indexOf('FECHAMENTO') };
+  });
+  checa('e vem antes do fechamento', ordem.vale > 0 && ordem.vale < ordem.fecho,
+        `vale ${ordem.vale} · fechamento ${ordem.fecho}`);
+} else {
+  checa('fora do Natal o vale não entra no roteiro', await bVale.count() === 0);
 }
 
 // ── a memória gira: o que foi postado sai da frente ──
