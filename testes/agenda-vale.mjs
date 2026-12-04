@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url';
  */
 register('./_alias.mjs', import.meta.url);
 const { AGENDA, DIAS_DO_VALE, montarRoteiro } = await import('../src/lib/agenda.ts');
+const { SAUDACOES, saudacaoDoDia } = await import('../src/lib/pauta.ts');
 void pathToFileURL;
 
 const ok = [], falhou = [];
@@ -101,7 +102,12 @@ for (const quando of ['2026-12-09T12:00:00-03:00', '2027-02-09T12:00:00-03:00'])
         abertura.texto);
   checa(`${quando_}: a abertura diz bom dia`, /bom dia/i.test(abertura.texto),
         abertura.texto);
-  checa(`${quando_}: o card é o do bom dia`, abertura.capa.titulo === 'bom dia');
+  checa(`${quando_}: o card abre com "bom dia,"`, abertura.capa.sobretitulo === 'bom dia,');
+  checa(`${quando_}: e chama por uma das saudações`,
+        SAUDACOES.includes(abertura.capa.titulo), abertura.capa.titulo);
+  checa(`${quando_}: a legenda traz a mesma palavra do card`,
+        abertura.texto.includes(abertura.capa.titulo),
+        `${abertura.capa.titulo} em "${abertura.texto}"`);
 }
 
 // em dezembro a abertura fala do Natal; fora, não
@@ -109,6 +115,50 @@ const dez = roteiroDe(AGENDA[3], new Date('2026-12-09T12:00:00-03:00')).find(p =
 const fev = roteiroDe(AGENDA[2], new Date('2027-02-09T12:00:00-03:00')).find(p => p.tipo === 'abertura');
 checa('em dezembro a abertura conta os dias pro Natal', /Natal/i.test(dez.texto), dez.texto);
 checa('fora de dezembro ela não fala de Natal', !/Natal/i.test(fev.texto), fev.texto);
+
+// ── a saudação gira, e gira do mesmo jeito se ele gerar duas vezes ──
+/*
+ * O QUE ERRARIA EM SILÊNCIO: sortear em vez de girar pela data. Ele gera a
+ * imagem, não gosta do enquadramento, gera de novo — e sai outra palavra.
+ * Aí ele posta uma coisa tendo visto outra.
+ */
+const manha = new Date('2026-12-09T08:00:00-03:00');
+const tarde = new Date('2026-12-09T17:30:00-03:00');
+checa('a mesma data dá sempre a mesma palavra',
+      saudacaoDoDia(manha) === saudacaoDoDia(tarde), saudacaoDoDia(manha));
+
+const trinta = [...Array(30)].map((_, i) =>
+  saudacaoDoDia(new Date(Date.parse('2026-12-01T12:00:00-03:00') + i * 86400000)));
+checa('dias seguidos nunca repetem a palavra',
+      trinta.every((p, i) => i === 0 || p !== trinta[i - 1]), trinta.slice(0, 8).join(' '));
+checa('e todas aparecem no mês', new Set(trinta).size === SAUDACOES.length,
+      [...new Set(trinta)].join(' '));
+/*
+ * SEGUNDAS DO MESMO MÊS, que é onde a primeira versão quebrava.
+ *
+ * Ela tinha sete saudações e girava pelo dia do mês. Sete encaixa na semana:
+ * toda segunda de dezembro caía em "Divas", e quem acompanha só às segundas
+ * nunca veria outra palavra — justamente o que a rotação existe para evitar.
+ * A asserção abaixo olhava seis semanas e passava, porque a janela cruzava
+ * janeiro e ali a palavra mudava. Agora ela fica dentro de um mês só.
+ */
+// o zero à esquerda importa: "2026-12-7" é Invalid Date e viraria índice NaN
+const dezembro = (d) => new Date(`2026-12-${String(d).padStart(2, '0')}T12:00:00-03:00`);
+const segundasDeDezembro = [7, 14, 21, 28].map(d => saudacaoDoDia(dezembro(d)));
+checa('segundas do mesmo mês não repetem a palavra',
+      new Set(segundasDeDezembro).size === 4, segundasDeDezembro.join(' '));
+
+// e o mesmo vale para qualquer dia da semana, não só segunda
+const quartas = [2, 9, 16, 23].map(d => saudacaoDoDia(dezembro(d)));
+checa('quartas do mesmo mês também não', new Set(quartas).size === 4, quartas.join(' '));
+
+// a virada do mês não pode repetir: 31 e 1 são dias seguidos
+checa('a virada do mês não repete',
+      saudacaoDoDia(new Date('2026-12-31T12:00:00-03:00'))
+        !== saudacaoDoDia(new Date('2027-01-01T12:00:00-03:00')),
+      `${saudacaoDoDia(new Date('2026-12-31T12:00:00-03:00'))} → ${saudacaoDoDia(new Date('2027-01-01T12:00:00-03:00'))}`);
+checa('ele pediu Divas, Deusas e Amores — estão lá',
+      ['Divas', 'Deusas', 'Amores'].every(x => SAUDACOES.includes(x)), SAUDACOES.join(' '));
 
 console.log('PASSOU:'); ok.forEach(o => console.log('  ✓', o));
 if (falhou.length) { console.log('FALHOU:'); falhou.forEach(f => console.log('  ✗', f)); }
