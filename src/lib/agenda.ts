@@ -1,5 +1,5 @@
 import { bastidorDoDia, type PecaDaPauta } from "@/lib/pauta";
-import { natalAtivo } from "@/lib/natal";
+import { natalAtivo, diasParaONatal } from "@/lib/natal";
 
 /**
  * A agenda da semana: que categoria em que dia, e o roteiro de cada dia.
@@ -120,6 +120,9 @@ export function duploDoDia(
   return { a, b };
 }
 
+/** Segunda, quarta e sexta: os dias em que o lembrete do vale entra no roteiro. */
+export const DIAS_DO_VALE = [1, 3, 5];
+
 const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
@@ -153,25 +156,27 @@ export function montarRoteiro(
     }];
   }
 
+  /*
+   * A ABERTURA NÃO PROMETE MAIS NÚMERO NENHUM.
+   *
+   * Ela dizia "hoje é dia de LEGGINGS — 9 peças pra você escolher", com as
+   * miniaturas das nove. Ele nunca usou esse story uma vez: não posta as
+   * nove, posta as que couberem no dia, e aí a abertura mentia sobre o que
+   * vinha a seguir. Agora é bom dia, o logo e — em dezembro — o Natal:
+   * verdade em qualquer dia, poste ele quatro peças ou uma.
+   */
   passos.push({
     slot: 1, tipo: "abertura", etiqueta: "Abertura",
-    instrucao: "Avisa que hoje tem sequência. Sem isso ela cai no meio de quatro fotos sem saber que é um conjunto de stories.",
-    texto: dia.categorias.length
-      ? `Hoje é dia de ${dia.categorias.join(" e ").toUpperCase()} 🖤 ${candidatas.length} peças pra você escolher. Vem ver 👇`
-      : `As campeãs da semana 🏆 O que mais saiu por aqui. Vem ver 👇`,
-    capa: dia.categorias.length
-      ? {
-          sobretitulo: "hoje é dia de",
-          titulo: dia.categorias.join(" e "),
-          subtitulo: `${candidatas.length} peças pra você escolher`,
-          chamada: "VEM VER 👇",
-        }
-      : {
-          sobretitulo: "as campeãs da semana",
-          titulo: "o que mais saiu",
-          subtitulo: "as que voaram por aqui",
-          chamada: "VEM VER 👇",
-        },
+    instrucao: "Imagem com o logo. Abre o dia e avisa que vem sequência, sem prometer quantas peças — você posta as que der.",
+    texto: natalAtivo(agora)
+      ? `Bom dia 🎄 ${diasParaONatal(agora) <= 1 ? "É hoje" : `Faltam ${diasParaONatal(agora)} dias pro Natal`} — vem ver o que tem por aqui 👇`
+      : "Bom dia 💛 Vem ver o que tem por aqui hoje 👇",
+    capa: {
+      sobretitulo: "",
+      titulo: "bom dia",
+      subtitulo: "que o seu dia comece leve",
+      chamada: "VEM VER 👇",
+    },
   });
 
   const escolhidas = pecasDoDia(candidatas, ultimoPost, dia.pecas, agora);
@@ -210,6 +215,8 @@ export function montarRoteiro(
    * sequência de stories é o que faz a seguidora pular a sequência inteira
    * amanhã.
    */
+  const noDiaDoVale = DIAS_DO_VALE.includes(dia.diaDaSemana);
+
   if (natalAtivo(agora)) {
     /*
       DOIS CARDS, NESTA ORDEM, E É A ORDEM QUE FAZ FUNCIONAR.
@@ -224,9 +231,27 @@ export function montarRoteiro(
       texto: "NOVIDADE 🎁 Agora a Access Fit tem vale-presente. O presente que não erra o tamanho — vem ver 👇",
     });
 
+  }
+
+  /**
+   * O LEMBRETE DO VALE TEM DIA MARCADO: segunda, quarta e sexta.
+   *
+   * Ele pediu "pelo menos uma 3 vezes por semana", e dia fixo é o que faz
+   * isso acontecer sem ninguém decidir nada: ele abre a tela na segunda e o
+   * card está lá. Todo dia seria anúncio demais — a seguidora que vê o mesmo
+   * card sete dias seguidos passa a pular a sequência inteira. Nenhum dia
+   * fixo vira "quando eu lembrar", que é não lembrar.
+   *
+   * NÃO EXPIRA COM O NATAL. O vale-presente é produto da loja, não enfeite
+   * de dezembro: no dia 26 some a novidade e some a cor, e este lembrete
+   * continua, porque aniversário e Dia das Mães também existem.
+   */
+  if (natalAtivo(agora) || noDiaDoVale) {
     passos.push({
       slot: passos.length + 1, tipo: "vale", etiqueta: "Vale-presente",
-      instrucao: "Vai logo depois da novidade. Cola o link de accessfit.com.br/vale-presente no sticker — quem chegou aqui está decidindo um presente agora.",
+      instrucao: natalAtivo(agora)
+        ? "Vai logo depois da novidade. Cola o link de accessfit.com.br/vale-presente no sticker — quem chegou aqui está decidindo um presente agora."
+        : "Imagem pronta. Cola o link de accessfit.com.br/vale-presente no sticker. Entra toda segunda, quarta e sexta.",
       texto: "Quer presentear e não sabe o tamanho dela? 🎁 Vale-presente Access Fit: você escolhe o valor, ela escolhe a peça. Me chama no direct 💛",
     });
   }

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { desenharStory, desenharEnquete, desenharCapa, desenharValePresente, desenharNovidadeVale, enviarStory } from "@/lib/storyCanvas";
+import { desenharStory, desenharEnquete, desenharCapa, desenharBomDia, desenharValePresente, desenharNovidadeVale, enviarStory } from "@/lib/storyCanvas";
 import { whatsDaPeca, whatsDaEnquete } from "@/lib/loja";
 
 type Peca = {
@@ -33,9 +33,9 @@ const BOTAO = {
  * sempre o primeiro que ele vê.
  */
 export default function StoriesClient({
-  pecas, roteiro, dia, semana, postadosHoje, descanso, miniaturas,
+  pecas, roteiro, dia, semana, postadosHoje, descanso,
 }: {
-  pecas: Peca[]; roteiro: Passo[]; miniaturas: string[];
+  pecas: Peca[]; roteiro: Passo[];
   dia: { nome: string; tema: string; categorias: string[] };
   semana: { nome: string; tema: string; hoje: boolean }[];
   postadosHoje: number; descanso: number;
@@ -107,22 +107,22 @@ export default function StoriesClient({
   };
 
   /**
-   * A capa do dia: logo da loja, o tema e as miniaturas do que vem a seguir.
-   *
-   * As miniaturas são as PEÇAS DO PRÓPRIO ROTEIRO, não uma amostra qualquer:
-   * é uma promessa do que vem, e promessa cumprida é o que segura a seguidora
-   * até o último story.
+   * A imagem da abertura e a do fechamento: as duas com o logo da loja,
+   * desenhos diferentes. A abertura abre o dia, o fechamento manda ela para
+   * o direct — e um card só tentando fazer as duas coisas não faz nenhuma.
    */
   const gerarCapa = async (passo: Passo) => {
     if (!passo.capa) return;
     setAviso(""); setOcupado(`capa-${passo.slot}`);
     try {
-      const fotos = miniaturas.map(id => porId.get(id)?.foto).filter(Boolean) as string[];
-      const blob = await desenharCapa({
-        ...passo.capa,
-        // o fechamento não repete as peças: ali a atenção tem que ir para o direct
-        miniaturas: passo.tipo === "abertura" ? fotos : [],
-      });
+      /*
+       * A abertura tem card próprio. O da capa mostrava as miniaturas das
+       * peças do dia e dizia quantas eram — e ele não posta todas, então
+       * aquele story prometia o que a sequência não entregava.
+       */
+      const blob = passo.tipo === "abertura"
+        ? await desenharBomDia(passo.capa)
+        : await desenharCapa(passo.capa);
       const onde = await enviarStory(blob, `${passo.tipo}-access-fit`);
       setAviso(onde === "compartilhado"
         ? "Imagem gerada — escolhe o Instagram no menu que abriu."

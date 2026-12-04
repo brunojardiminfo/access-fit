@@ -22,7 +22,7 @@ export type PecaDoStory = {
 };
 
 const L = 1080, A = 1920;
-import { natalAtivo } from "@/lib/natal";
+import { natalAtivo, diasParaONatal } from "@/lib/natal";
 
 /**
  * As cores do story mudam com a época.
@@ -547,9 +547,96 @@ export async function desenharEnquete(
  * vem a seguir fazem a seguidora esperar pela que ela já gostou, em vez de
  * sair no segundo story.
  */
+/**
+ * A abertura do dia: bom dia, o logo, e o Natal.
+ *
+ * O QUE ELA DIZIA ANTES E POR QUE SAIU. "Hoje é dia de LEGGINGS — 9 peças
+ * pra você escolher", com as miniaturas das nove. Ele nunca conseguiu usar
+ * esse story uma vez sequer: ele não posta as nove, posta as que couberem no
+ * dia, e a abertura prometia um número que o resto da sequência não cumpria.
+ * Card que mente sobre o que vem a seguir é pior do que card nenhum.
+ *
+ * Então ela não promete mais nada contável. Diz bom dia, mostra a loja e,
+ * em dezembro, lembra que o Natal está vindo — tudo verdade em qualquer dia,
+ * poste ele quatro peças ou uma.
+ *
+ * A CONTAGEM É LIDA NA HORA DE DESENHAR, não quando o roteiro foi montado:
+ * a tela do admin fica aberta a madrugada inteira, e um "faltam 3 dias"
+ * congelado às 23h de ontem sai errado às 9h de hoje.
+ */
+export async function desenharBomDia(
+  { titulo, subtitulo, chamada }: { titulo: string; subtitulo: string; chamada: string },
+): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = L; canvas.height = A;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  const { ouro: OURO, claro: CLARO, acento: ACENTO, natal } = paleta();
+  pintarFundo(ctx);
+
+  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
+
+  // brilho atrás do logo, para o fundo não ficar chapado
+  const halo = ctx.createRadialGradient(L / 2, 600, 40, L / 2, 600, 640);
+  halo.addColorStop(0, "rgba(232,199,102,0.22)");
+  halo.addColorStop(1, "rgba(232,199,102,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, L, 1260);
+
+  if (logo) {
+    const d = 400;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(L / 2, 600, d / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, (L - d) / 2, 600 - d / 2, d, d);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(232,199,102,0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(L / 2, 600, d / 2 + 16, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+
+  ctx.fillStyle = CLARO;
+  escreverCabendo(ctx, titulo.toUpperCase(), L / 2, 1080, L - 220, 128);
+
+  ctx.fillStyle = "rgba(246,241,230,0.72)";
+  ctx.font = "600 42px Inter, system-ui, sans-serif";
+  ctx.fillText(subtitulo, L / 2, 1162);
+
+  // a pílula do Natal, só em dezembro
+  if (natal) {
+    const d = diasParaONatal();
+    const texto = d <= 1 ? "🎄 É HOJE" : `🎄 FALTAM ${d} DIAS PRO NATAL`;
+    ctx.font = "800 36px Inter, system-ui, sans-serif";
+    ctx.letterSpacing = "4px";
+    const larg = ctx.measureText(texto).width + 84;
+    const x = (L - larg) / 2, y = 1280, h = 88;
+    ctx.fillStyle = ACENTO;
+    ctx.beginPath(); ctx.roundRect(x, y, larg, h, 44); ctx.fill();
+    ctx.fillStyle = CLARO;
+    ctx.textBaseline = "middle";
+    ctx.fillText(texto, L / 2 + 2, y + h / 2 + 2);
+    ctx.textBaseline = "alphabetic";
+    ctx.letterSpacing = "0px";
+  }
+
+  ctx.fillStyle = OURO;
+  ctx.font = "900 44px Inter, system-ui, sans-serif";
+  ctx.fillText(chamada, L / 2, natal ? 1500 : 1420);
+
+  ctx.textAlign = "left";
+  assinatura(ctx, logo);
+  enfeitarNatal(ctx);
+
+  return await new Promise<Blob>((ok, erro) =>
+    canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
+}
+
 export async function desenharCapa(
-  { sobretitulo, titulo, subtitulo, chamada, miniaturas = [] }: {
-    sobretitulo: string; titulo: string; subtitulo: string; chamada: string; miniaturas?: string[];
+  { sobretitulo, titulo, subtitulo, chamada }: {
+    sobretitulo: string; titulo: string; subtitulo: string; chamada: string;
   },
 ): Promise<Blob> {
   const canvas = document.createElement("canvas");
@@ -561,10 +648,7 @@ export async function desenharCapa(
   void ACENTO;
   pintarFundo(ctx);
 
-  const [logo, ...fotos] = await Promise.all([
-    carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement),
-    ...miniaturas.slice(0, 4).map(u => carregar(u).catch(() => null as unknown as HTMLImageElement)),
-  ]);
+  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
 
   // brilho dourado atrás do logo, para o preto não ficar chapado
   const brilho = ctx.createRadialGradient(L / 2, 560, 40, L / 2, 560, 620);
@@ -600,28 +684,9 @@ export async function desenharCapa(
   ctx.font = "600 40px Inter, system-ui, sans-serif";
   ctx.fillText(subtitulo, L / 2, 1130);
 
-  // ── as peças que vêm a seguir ──
-  const validas = fotos.filter(Boolean);
-  if (validas.length) {
-    const lado = 196, vao = 20;
-    const larguraTotal = validas.length * lado + (validas.length - 1) * vao;
-    let x = (L - larguraTotal) / 2;
-    const y = 1270;
-    for (const f of validas) {
-      ctx.save();
-      ctx.beginPath(); ctx.roundRect(x, y, lado, lado * 1.25, 18); ctx.clip();
-      pecaPreenchendo(ctx, f, { x, y, w: lado, h: lado * 1.25 });
-      ctx.restore();
-      ctx.strokeStyle = "rgba(232,199,102,0.35)";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(x, y, lado, lado * 1.25, 18); ctx.stroke();
-      x += lado + vao;
-    }
-  }
-
   ctx.fillStyle = OURO;
   ctx.font = "900 44px Inter, system-ui, sans-serif";
-  ctx.fillText(chamada, L / 2, validas.length ? 1660 : 1420);
+  ctx.fillText(chamada, L / 2, 1420);
 
   ctx.textAlign = "left";
   assinatura(ctx, logo);
