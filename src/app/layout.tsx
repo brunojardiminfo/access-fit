@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/layout/Header";
 import FaixaBlackNovember from "@/components/layout/FaixaBlackNovember";
@@ -18,6 +18,23 @@ import { SessionProvider } from "next-auth/react";
 import { headers } from "next/headers";
 
 const inter = Inter({ subsets: ["latin"] });
+
+/*
+ * A serifada existe para UMA coisa: o "bom dia," do story de abertura.
+ *
+ * Aquele card era Inter em três tamanhos, tudo centralizado — e ele disse,
+ * com razão, que dava para ver que não foi feito por gente. Contraste de
+ * família (serifada em itálico contra sans pesada) é o que separa um card
+ * desenhado de um card empilhado. Entra por next/font, que a nomeia pelo
+ * nome real, e é por esse nome que o canvas a encontra.
+ */
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--fonte-serifada",
+});
 
 export const metadata: Metadata = {
   title: "Access Fit — Desbloqueie sua energia infinita",
@@ -70,7 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="pt-BR">
-      <body className={`${inter.className}${isAdmin ? " area-admin" : ""}`} style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+      <body className={`${inter.className} ${playfair.variable}${isAdmin ? " area-admin" : ""}`} style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         <SessionProvider>
           <NotificationSubscriber />
           {/* Antes do menu: é a primeira coisa que a cliente vê ao abrir a

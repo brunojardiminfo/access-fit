@@ -300,6 +300,8 @@ function assinatura(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null
 }
 
 export async function desenharStory(peca: PecaDoStory): Promise<Blob> {
+  await prepararFontes();
+
   const canvas = document.createElement("canvas");
   canvas.width = L; canvas.height = A;
   const ctx = canvas.getContext("2d");
@@ -435,6 +437,8 @@ export async function enviarStory(blob: Blob, nome: string): Promise<"compartilh
 export async function desenharEnquete(
   a: PecaDoStory, b: PecaDoStory, titulo = "QUAL VOCÊ LEVARIA?",
 ): Promise<Blob> {
+  await prepararFontes();
+
   const canvas = document.createElement("canvas");
   canvas.width = L; canvas.height = A;
   const ctx = canvas.getContext("2d");
@@ -548,25 +552,79 @@ export async function desenharEnquete(
  * sair no segundo story.
  */
 /**
- * A abertura do dia: bom dia, o logo, e o Natal.
+ * Garante que as fontes estão carregadas ANTES de desenhar.
  *
- * O QUE ELA DIZIA ANTES E POR QUE SAIU. "Hoje é dia de LEGGINGS — 9 peças
- * pra você escolher", com as miniaturas das nove. Ele nunca conseguiu usar
- * esse story uma vez sequer: ele não posta as nove, posta as que couberem no
- * dia, e a abertura prometia um número que o resto da sequência não cumpria.
- * Card que mente sobre o que vem a seguir é pior do que card nenhum.
+ * O canvas desenha síncrono: se o peso 900 ainda não chegou na hora do
+ * fillText, ele usa o que tiver e segue em frente, sem erro nenhum. O
+ * resultado é um card com a tipografia errada que parece apenas "meio
+ * estranho" — e foi assim que estes cards saíram até agora, porque o
+ * next/font só busca cada peso quando alguém pede.
+ */
+async function prepararFontes() {
+  if (typeof document === "undefined" || !document.fonts) return;
+  const faces = [
+    "900 100px Inter", "800 36px Inter", "700 32px Inter",
+    "600 42px Inter", "500 44px Inter",
+    'italic 400 104px "Playfair Display"', '400 44px "Playfair Display"',
+  ];
+  await Promise.all(faces.map(f => document.fonts.load(f).catch(() => undefined)));
+  await document.fonts.ready;
+}
+
+/** Um losango pequeno: o ponto que separa dois fios sem virar enfeite. */
+function diamante(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, cor: string) {
+  ctx.save();
+  ctx.fillStyle = cor;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+/** Fio fino com um losango no meio: a régua que separa o bloco do resto. */
+function fioComLosango(ctx: CanvasRenderingContext2D, y: number, largura: number, cor: string) {
+  const meio = L / 2, vao = 26;
+  ctx.save();
+  ctx.strokeStyle = cor; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(meio - largura / 2, y); ctx.lineTo(meio - vao, y);
+  ctx.moveTo(meio + vao, y); ctx.lineTo(meio + largura / 2, y);
+  ctx.stroke();
+  ctx.restore();
+  diamante(ctx, meio, y, 8, cor);
+}
+
+/**
+ * A abertura do dia: a loja dando bom dia.
  *
- * Então ela não promete mais nada contável. Diz bom dia, mostra a loja e,
- * em dezembro, lembra que o Natal está vindo — tudo verdade em qualquer dia,
- * poste ele quatro peças ou uma.
+ * O QUE SAIU E POR QUE. Primeiro ela dizia "hoje é dia de LEGGINGS — 9 peças
+ * pra você escolher", com as miniaturas das nove: ele não posta as nove, e um
+ * card que mente sobre o próximo card é pior do que card nenhum.
  *
- * A CONTAGEM É LIDA NA HORA DE DESENHAR, não quando o roteiro foi montado:
- * a tela do admin fica aberta a madrugada inteira, e um "faltam 3 dias"
- * congelado às 23h de ontem sai errado às 9h de hoje.
+ * A segunda versão já era bom dia, mas em Inter nos três tamanhos, tudo
+ * centralizado e igualmente espaçado — e ele disse, com razão, que dava para
+ * ver que não tinha sido feito por gente. É um diagnóstico certo: composição
+ * sem hierarquia é o que todo gerador devolve.
+ *
+ * O QUE ESTA FAZ DIFERENTE, e é só isso:
+ *  1. DUAS FAMÍLIAS. "bom dia," em serifada itálica minúscula contra a palavra
+ *     em sans pesada maiúscula. Contraste de família é o que separa um card
+ *     desenhado de um card empilhado — mais do que qualquer enfeite.
+ *  2. UM SALTO DE ESCALA GRANDE, não três médios. A palavra é quase o dobro
+ *     do "bom dia,", e tudo o mais é pequeno. Três tamanhos parecidos leem
+ *     como indecisão.
+ *  3. FIO E LOSANGO em vez de caixa. A pílula vermelha gorda da versão
+ *     anterior gritava; um fio de dois pixels organiza sem gritar.
+ *  4. A COR APARECE UMA VEZ SÓ: o número de dias, em vermelho, no meio de uma
+ *     linha creme. Vermelho em tudo não destaca nada.
  */
 export async function desenharBomDia(
-  { titulo, subtitulo, chamada }: { titulo: string; subtitulo: string; chamada: string },
+  { sobretitulo, titulo, chamada }: {
+    sobretitulo: string; titulo: string; subtitulo?: string; chamada: string;
+  },
 ): Promise<Blob> {
+  await prepararFontes();
+
   const canvas = document.createElement("canvas");
   canvas.width = L; canvas.height = A;
   const ctx = canvas.getContext("2d");
@@ -577,54 +635,81 @@ export async function desenharBomDia(
 
   const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
 
-  // brilho atrás do logo, para o fundo não ficar chapado
-  const halo = ctx.createRadialGradient(L / 2, 600, 40, L / 2, 600, 640);
-  halo.addColorStop(0, "rgba(232,199,102,0.22)");
+  const halo = ctx.createRadialGradient(L / 2, 500, 30, L / 2, 500, 560);
+  halo.addColorStop(0, "rgba(232,199,102,0.20)");
   halo.addColorStop(1, "rgba(232,199,102,0)");
   ctx.fillStyle = halo;
-  ctx.fillRect(0, 0, L, 1260);
+  ctx.fillRect(0, 0, L, 1100);
 
+  // o logo como marca, não como herói: menor do que era, com dois anéis finos
   if (logo) {
-    const d = 400;
+    const d = 230;
     ctx.save();
-    ctx.beginPath(); ctx.arc(L / 2, 600, d / 2, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(logo, (L - d) / 2, 600 - d / 2, d, d);
+    ctx.beginPath(); ctx.arc(L / 2, 500, d / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, (L - d) / 2, 500 - d / 2, d, d);
     ctx.restore();
-    ctx.strokeStyle = "rgba(232,199,102,0.45)";
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(L / 2, 600, d / 2 + 16, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `${OURO}73`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(L / 2, 500, d / 2 + 14, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `${OURO}2e`; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(L / 2, 500, d / 2 + 30, 0, Math.PI * 2); ctx.stroke();
   }
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
 
+  // ── o bloco: "bom dia," pequeno e inclinado, a palavra grande e firme ──
+  ctx.fillStyle = OURO;
+  ctx.font = 'italic 400 104px "Playfair Display", Georgia, serif';
+  ctx.fillText(sobretitulo, L / 2, 870);
+
   ctx.fillStyle = CLARO;
-  escreverCabendo(ctx, titulo.toUpperCase(), L / 2, 1080, L - 220, 128);
+  ctx.letterSpacing = "10px";
+  escreverCabendo(ctx, titulo.toUpperCase(), L / 2 + 5, 1070, L - 230, 168);
+  ctx.letterSpacing = "0px";
 
-  ctx.fillStyle = "rgba(246,241,230,0.72)";
-  ctx.font = "600 42px Inter, system-ui, sans-serif";
-  ctx.fillText(subtitulo, L / 2, 1162);
+  fioComLosango(ctx, 1168, 420, `${OURO}80`);
 
-  // a pílula do Natal, só em dezembro
+  // ── o Natal, numa linha só, com a cor num lugar só ──
   if (natal) {
     const d = diasParaONatal();
-    const texto = d <= 1 ? "🎄 É HOJE" : `🎄 FALTAM ${d} DIAS PRO NATAL`;
-    ctx.font = "800 36px Inter, system-ui, sans-serif";
-    ctx.letterSpacing = "4px";
-    const larg = ctx.measureText(texto).width + 84;
-    const x = (L - larg) / 2, y = 1280, h = 88;
-    ctx.fillStyle = ACENTO;
-    ctx.beginPath(); ctx.roundRect(x, y, larg, h, 44); ctx.fill();
-    ctx.fillStyle = CLARO;
-    ctx.textBaseline = "middle";
-    ctx.fillText(texto, L / 2 + 2, y + h / 2 + 2);
-    ctx.textBaseline = "alphabetic";
+    ctx.font = "700 32px Inter, system-ui, sans-serif";
+    ctx.letterSpacing = "8px";
+    if (d <= 1) {
+      ctx.fillStyle = ACENTO;
+      ctx.fillText("O NATAL É HOJE", L / 2, 1302);
+    } else {
+      /*
+       * Medido em três pedaços para o número sair vermelho no meio de uma
+       * linha creme. fillText centralizado não daria isso: cada pedaço
+       * precisa saber onde o anterior terminou.
+       */
+      const a = "FALTAM ", n = String(d), b = " DIAS PARA O NATAL";
+      const wa = ctx.measureText(a).width, wn = ctx.measureText(n).width, wb = ctx.measureText(b).width;
+      const x0 = (L - (wa + wn + wb)) / 2;
+      ctx.textAlign = "left";
+      ctx.fillStyle = `${CLARO}cc`; ctx.fillText(a, x0, 1302);
+      ctx.fillStyle = ACENTO;     ctx.fillText(n, x0 + wa, 1302);
+      ctx.fillStyle = `${CLARO}cc`; ctx.fillText(b, x0 + wa + wn, 1302);
+      ctx.textAlign = "center";
+    }
     ctx.letterSpacing = "0px";
   }
 
+  // ── a chamada: caixa alta espaçada e uma seta desenhada, sem emoji ──
+  const yChamada = natal ? 1482 : 1390;
   ctx.fillStyle = OURO;
-  ctx.font = "900 44px Inter, system-ui, sans-serif";
-  ctx.fillText(chamada, L / 2, natal ? 1500 : 1420);
+  ctx.font = "700 30px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "14px";
+  ctx.fillText(chamada.toUpperCase(), L / 2 + 7, yChamada);
+  ctx.letterSpacing = "0px";
+
+  ctx.strokeStyle = OURO; ctx.lineWidth = 3;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(L / 2, yChamada + 34); ctx.lineTo(L / 2, yChamada + 84);
+  ctx.moveTo(L / 2 - 18, yChamada + 66); ctx.lineTo(L / 2, yChamada + 86);
+  ctx.lineTo(L / 2 + 18, yChamada + 66);
+  ctx.stroke();
 
   ctx.textAlign = "left";
   assinatura(ctx, logo);
@@ -639,6 +724,8 @@ export async function desenharCapa(
     sobretitulo: string; titulo: string; subtitulo: string; chamada: string;
   },
 ): Promise<Blob> {
+  await prepararFontes();
+
   const canvas = document.createElement("canvas");
   canvas.width = L; canvas.height = A;
   const ctx = canvas.getContext("2d");
@@ -713,6 +800,8 @@ export async function desenharCapa(
  * circula no WhatsApp depois — onde não existe "arrasta pra cima".
  */
 export async function desenharValePresente(): Promise<Blob> {
+  await prepararFontes();
+
   const canvas = document.createElement("canvas");
   canvas.width = L; canvas.height = A;
   const ctx = canvas.getContext("2d");
@@ -823,6 +912,8 @@ export async function desenharValePresente(): Promise<Blob> {
  * suficiente para a pessoa querer ver o próximo.
  */
 export async function desenharNovidadeVale(): Promise<Blob> {
+  await prepararFontes();
+
   const canvas = document.createElement("canvas");
   canvas.width = L; canvas.height = A;
   const ctx = canvas.getContext("2d");

@@ -1,4 +1,4 @@
-import { bastidorDoDia, type PecaDaPauta } from "@/lib/pauta";
+import { bastidorDoDia, saudacaoDoDia, type PecaDaPauta } from "@/lib/pauta";
 import { natalAtivo, diasParaONatal } from "@/lib/natal";
 
 /**
@@ -169,13 +169,13 @@ export function montarRoteiro(
     slot: 1, tipo: "abertura", etiqueta: "Abertura",
     instrucao: "Imagem com o logo. Abre o dia e avisa que vem sequência, sem prometer quantas peças — você posta as que der.",
     texto: natalAtivo(agora)
-      ? `Bom dia 🎄 ${diasParaONatal(agora) <= 1 ? "É hoje" : `Faltam ${diasParaONatal(agora)} dias pro Natal`} — vem ver o que tem por aqui 👇`
-      : "Bom dia 💛 Vem ver o que tem por aqui hoje 👇",
+      ? `Bom dia, ${saudacaoDoDia(agora)} 🎄 ${diasParaONatal(agora) <= 1 ? "É hoje" : `Faltam ${diasParaONatal(agora)} dias pro Natal`} — vem ver o que tem por aqui 👇`
+      : `Bom dia, ${saudacaoDoDia(agora)} 💛 Vem ver o que tem por aqui hoje 👇`,
     capa: {
-      sobretitulo: "",
-      titulo: "bom dia",
-      subtitulo: "que o seu dia comece leve",
-      chamada: "VEM VER 👇",
+      sobretitulo: "bom dia,",
+      titulo: saudacaoDoDia(agora),
+      subtitulo: "",
+      chamada: "VEM VER",
     },
   });
 
