@@ -571,6 +571,49 @@ async function prepararFontes() {
   await document.fonts.ready;
 }
 
+/**
+ * Quebra um texto em linhas que caibam na largura dada.
+ *
+ * A frase do dia vem da agenda e muda de tamanho conforme o dia — "um
+ * excelente dia para nós" cabe numa linha, "que seja uma semana incrível
+ * para nós" não cabe. Encolher a fonte até caber faria a terça ter letra
+ * maior que a segunda, e aí o card muda de peso de um dia para o outro.
+ */
+function quebrarEmLinhas(ctx: CanvasRenderingContext2D, texto: string, larguraMax: number): string[] {
+  const palavras = texto.split(" ");
+  const linhas: string[] = [];
+  let atual = "";
+  for (const p of palavras) {
+    const tentativa = atual ? `${atual} ${p}` : p;
+    if (ctx.measureText(tentativa).width <= larguraMax || !atual) atual = tentativa;
+    else { linhas.push(atual); atual = p; }
+  }
+  if (atual) linhas.push(atual);
+  return linhas;
+}
+
+/**
+ * Quebra em linhas de tamanhos parecidos, em vez de encher a primeira.
+ *
+ * "que seja uma semana incrível para nós" enche a primeira linha e deixa
+ * "nós" sozinho na segunda. Palavra órfã é o defeito que mais entrega um
+ * card como não-diagramado — mais do que fonte ou cor.
+ *
+ * Acha, por bisseção, a MENOR largura que ainda dá o mesmo número de linhas:
+ * nessa largura o texto se distribui sozinho.
+ */
+function quebrarEquilibrado(ctx: CanvasRenderingContext2D, texto: string, larguraMax: number): string[] {
+  const alvo = quebrarEmLinhas(ctx, texto, larguraMax).length;
+  if (alvo < 2) return [texto];
+  let estreito = 0, largo = larguraMax;
+  for (let i = 0; i < 24; i++) {
+    const meio = (estreito + largo) / 2;
+    if (quebrarEmLinhas(ctx, texto, meio).length <= alvo) largo = meio;
+    else estreito = meio;
+  }
+  return quebrarEmLinhas(ctx, texto, largo);
+}
+
 /** Um losango pequeno: o ponto que separa dois fios sem virar enfeite. */
 function diamante(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, cor: string) {
   ctx.save();
@@ -695,24 +738,40 @@ export async function desenharBomDia(
     ctx.letterSpacing = "0px";
   }
 
-  // ── a chamada: caixa alta espaçada e uma seta desenhada, sem emoji ──
-  const yChamada = natal ? 1482 : 1390;
-  ctx.fillStyle = OURO;
-  ctx.font = "700 30px Inter, system-ui, sans-serif";
-  ctx.letterSpacing = "14px";
-  ctx.fillText(chamada.toUpperCase(), L / 2 + 7, yChamada);
+  // ── o desejo do dia, na mesma voz do "bom dia," ──
+  /*
+   * Na serifada itálica de novo, e não em caixa alta espaçada: isto é a loja
+   * falando, não um rótulo. Caixa alta seria a loja gritando um desejo, que
+   * é contraditório.
+   */
+  ctx.font = 'italic 400 54px "Playfair Display", Georgia, serif';
+  ctx.fillStyle = `${CLARO}e0`;
+  const linhas = quebrarEquilibrado(ctx, chamada, L - 260);
+  const yFrase = natal ? 1452 : 1370;
+  linhas.forEach((linha, i) => ctx.fillText(linha, L / 2, yFrase + i * 72));
+
+  /*
+   * O SITE SAI DO RODAPÉ. Ali embaixo é onde o Instagram põe a barra de
+   * responder, e ele contou que o endereço simplesmente não aparecia. Sobe
+   * para logo abaixo da frase, bem dentro da área visível.
+   *
+   * E sem o logo de assinatura: ele já é a primeira coisa do card, grande,
+   * no alto. Repetir embaixo era redundância que agora nem seria vista.
+   */
+  ctx.fillStyle = `${OURO}99`;
+  ctx.font = "700 26px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "10px";
+  /*
+   * TRAVADO EM 1620, não solto depois da última linha. A frase de segunda
+   * ocupa duas linhas e empurrava o endereço para 1672 — de volta para
+   * dentro da faixa que a barra de responder cobre, que é o defeito que
+   * esta mudança veio consertar. 1620 fica acima dela nas duas situações.
+   */
+  ctx.fillText("ACCESSFIT.COM.BR", L / 2 + 5,
+               Math.min(yFrase + linhas.length * 72 + 76, 1620));
   ctx.letterSpacing = "0px";
 
-  ctx.strokeStyle = OURO; ctx.lineWidth = 3;
-  ctx.lineCap = "round"; ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(L / 2, yChamada + 34); ctx.lineTo(L / 2, yChamada + 84);
-  ctx.moveTo(L / 2 - 18, yChamada + 66); ctx.lineTo(L / 2, yChamada + 86);
-  ctx.lineTo(L / 2 + 18, yChamada + 66);
-  ctx.stroke();
-
   ctx.textAlign = "left";
-  assinatura(ctx, logo);
   enfeitarNatal(ctx);
 
   return await new Promise<Blob>((ok, erro) =>
