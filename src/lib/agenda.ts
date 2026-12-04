@@ -34,20 +34,27 @@ export type DiaDaAgenda = {
    * o dia da semana já mora nesta tabela. Duas listas indexadas pelo mesmo
    * número é onde uma sai de ordem e ninguém percebe.
    *
-   * Sempre "para nós", nunca "para você": é a voz que ele usa, e põe a loja
-   * do mesmo lado de quem lê em vez de do lado de quem vende.
+   * A VOZ É INCLUSIVA, A CONSTRUÇÃO NÃO SE REPETE. "para nós" é a voz dele e
+   * está nas duas frases que ele escreveu — mas nas sete seguidas virava
+   * tique: ele leu a semana inteira de uma vez e foi a primeira coisa que
+   * notou. Então só as duas dele terminam assim; as outras dizem a mesma
+   * coisa por outro caminho ("a gente merece", "é nosso", "por aqui").
+   *
+   * O que não muda é não dizer "você": isso põe a loja do lado de quem vende
+   * e quem lê do lado de quem compra. Sexta e sábado são mais soltas a
+   * pedido dele — é quando ninguém quer ler desejo de bom dia formal.
    */
   frase: string;
 };
 
 export const AGENDA: DiaDaAgenda[] = [
-  { diaDaSemana: 0, nome: "Domingo", categorias: [], tema: "Só bastidor", pecas: 0, frase: "que o domingo seja de paz para nós" },
+  { diaDaSemana: 0, nome: "Domingo", categorias: [], tema: "Só bastidor", pecas: 0, frase: "domingo é pra descansar, e a gente merece" },
   { diaDaSemana: 1, nome: "Segunda", categorias: ["Conjuntos"], tema: "Dia de conjuntos", pecas: 4, frase: "que seja uma semana incrível para nós" },
   { diaDaSemana: 2, nome: "Terça", categorias: ["Tops", "Camisetas básicas"], tema: "O que usar em cima", pecas: 4, frase: "um excelente dia para nós" },
-  { diaDaSemana: 3, nome: "Quarta", categorias: ["Leggings"], tema: "Dia de legging", pecas: 4, frase: "que a semana siga leve para nós" },
-  { diaDaSemana: 4, nome: "Quinta", categorias: ["Shorts"], tema: "Dia de short", pecas: 4, frase: "que hoje seja um dia cheio para nós" },
-  { diaDaSemana: 5, nome: "Sexta", categorias: ["Macaquinhos", "Macacão"], tema: "Vestiu e saiu", pecas: 4, frase: "que a sexta chegue leve para nós" },
-  { diaDaSemana: 6, nome: "Sábado", categorias: [], tema: "As campeãs da semana", pecas: 4, frase: "um ótimo sábado para nós" },
+  { diaDaSemana: 3, nome: "Quarta", categorias: ["Leggings"], tema: "Dia de legging", pecas: 4, frase: "quarta já é meio caminho andado" },
+  { diaDaSemana: 4, nome: "Quinta", categorias: ["Shorts"], tema: "Dia de short", pecas: 4, frase: "quinta com energia boa por aqui" },
+  { diaDaSemana: 5, nome: "Sexta", categorias: ["Macaquinhos", "Macacão"], tema: "Vestiu e saiu", pecas: 4, frase: "sextou! que venha o fim de semana" },
+  { diaDaSemana: 6, nome: "Sábado", categorias: [], tema: "As campeãs da semana", pecas: 4, frase: "sábado é nosso, bora aproveitar" },
 ];
 
 /** O dia da agenda, no fuso de Brasília. */

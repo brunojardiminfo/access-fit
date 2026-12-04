@@ -167,11 +167,27 @@ checa('ele pediu Divas, Deusas e Amores — estão lá',
  */
 for (const dia of AGENDA) {
   checa(`${dia.nome}: tem frase`, typeof dia.frase === 'string' && dia.frase.length > 10, dia.frase);
-  checa(`${dia.nome}: a frase fala em "nós", não em "você"`,
-        /\bnós\b/.test(dia.frase) && !/\bvocê\b/i.test(dia.frase), dia.frase);
+  checa(`${dia.nome}: a frase não diz "você"`, !/\bvoc[êe]\b/i.test(dia.frase), dia.frase);
 }
 checa('as sete frases são diferentes',
       new Set(AGENDA.map(d => d.frase)).size === 7);
+
+/*
+ * A REPETIÇÃO É O DEFEITO, não a palavra.
+ *
+ * "para nós" é a voz dele e está nas duas frases que ele escreveu. Nas sete
+ * seguidas virava tique — ele leu a semana inteira de uma vez e foi a
+ * primeira coisa que notou. A regra não pode ser "nunca diga para nós", que
+ * jogaria fora as frases dele; é "não termine todas igual".
+ */
+const terminamIgual = AGENDA.filter(d => /para nós$/.test(d.frase)).length;
+checa('"para nós" não fecha mais que duas frases', terminamIgual <= 2,
+      `${terminamIgual} de 7`);
+
+// e a abertura de cada frase também não pode ser sempre a mesma
+const primeiras = AGENDA.map(d => d.frase.split(" ")[0].toLowerCase());
+checa('as frases não começam todas pela mesma palavra',
+      new Set(primeiras).size >= 5, primeiras.join(" "));
 // as duas que ele escreveu, palavra por palavra
 checa('segunda é a frase que ele escreveu',
       AGENDA[1].frase === 'que seja uma semana incrível para nós', AGENDA[1].frase);
