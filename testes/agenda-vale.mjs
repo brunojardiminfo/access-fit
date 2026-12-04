@@ -160,6 +160,31 @@ checa('a virada do mês não repete',
 checa('ele pediu Divas, Deusas e Amores — estão lá',
       ['Divas', 'Deusas', 'Amores'].every(x => SAUDACOES.includes(x)), SAUDACOES.join(' '));
 
+// ── a frase do dia fecha o bom dia, uma por dia da semana ──
+/*
+ * O QUE ERRARIA EM SILÊNCIO: um dia ficar sem frase. A abertura sairia com
+ * o fecho vazio e nada reclamaria — o card só pareceria inacabado.
+ */
+for (const dia of AGENDA) {
+  checa(`${dia.nome}: tem frase`, typeof dia.frase === 'string' && dia.frase.length > 10, dia.frase);
+  checa(`${dia.nome}: a frase fala em "nós", não em "você"`,
+        /\bnós\b/.test(dia.frase) && !/\bvocê\b/i.test(dia.frase), dia.frase);
+}
+checa('as sete frases são diferentes',
+      new Set(AGENDA.map(d => d.frase)).size === 7);
+// as duas que ele escreveu, palavra por palavra
+checa('segunda é a frase que ele escreveu',
+      AGENDA[1].frase === 'que seja uma semana incrível para nós', AGENDA[1].frase);
+checa('terça é a frase que ele escreveu',
+      AGENDA[2].frase === 'um excelente dia para nós', AGENDA[2].frase);
+
+for (const { dia, quando } of semanaDe('2026-12-06T12:00:00-03:00')) {
+  if (dia.pecas === 0) continue;
+  const abertura = roteiroDe(dia, quando).find(p => p.tipo === 'abertura');
+  checa(`${dia.nome}: o card fecha com a frase do dia`,
+        abertura.capa.chamada === dia.frase, abertura.capa.chamada);
+}
+
 console.log('PASSOU:'); ok.forEach(o => console.log('  ✓', o));
 if (falhou.length) { console.log('FALHOU:'); falhou.forEach(f => console.log('  ✗', f)); }
 console.log(`\n${ok.length}/${ok.length + falhou.length}`);
