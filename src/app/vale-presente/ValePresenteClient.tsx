@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CORES } from "@/lib/natal";
 import { sloganEmFrase } from "@/lib/valePresente";
 import { eventoProprio, emReais } from "@/lib/pixel";
+import { registrarLead } from "@/lib/lead";
 
 const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -69,6 +70,7 @@ export default function ValePresenteClient({
        * procurar mais gente que pede e não paga.
        */
       eventoProprio("PedidoDeVale", { ...emReais(Number(valor)) });
+      registrarLead({ origem: "vale", valor: Number(valor) });
       setPasso(3);
     } else {
       const d = await r.json().catch(() => ({}));

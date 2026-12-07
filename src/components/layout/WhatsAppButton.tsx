@@ -1,9 +1,11 @@
 "use client";
+import { registrarLead } from "@/lib/lead";
 
 export default function WhatsAppButton() {
   return (
     <>
       <a
+        onClick={() => registrarLead({ origem: "home" })}
         href="https://wa.me/5551986596705?text=Olá! Vim pelo site da Access Fit e gostaria de saber mais sobre os produtos."
         target="_blank"
         rel="noopener noreferrer"

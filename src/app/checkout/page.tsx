@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { evento, emReais } from "@/lib/pixel";
+import { registrarLead } from "@/lib/lead";
 import { useSearchParams } from "next/navigation";
 import { useCart } from "@/store/cart";
 import { calcularSacola, descontoDoCupom, CAMPANHA } from "@/lib/campanha";
@@ -231,6 +232,7 @@ function CheckoutContent() {
      * depois do await simplesmente não chega. Compra que a Meta não vê é
      * compra que não ensina a campanha nada.
      */
+    registrarLead({ origem: "checkout", valor: totalFinal });
     evento("Purchase", {
       ...emReais(totalFinal),
       content_type: "product",
