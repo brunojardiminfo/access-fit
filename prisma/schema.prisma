@@ -579,6 +579,13 @@ model CrmTask {
   priority     Int       @default(0)
   valueAtStake Float     @default(0)
   status       String    @default("aberta") // aberta | feita | adiada | descartada
+  /// A coluna do funil. E o kanban, e e a MESMA tarefa da fila, nao um
+  /// registro paralelo. Fila e funil sao duas perguntas sobre a mesma coisa:
+  /// "o que eu faco hoje" e "em que pe esta cada conversa". Dois modelos
+  /// separados significariam a mesma cliente em duas telas que discordam
+  /// entre si, e a que estiver errada e a que ele vai olhar.
+  etapa        String    @default("chamar") // chamar | conversando | proposta | fechou | perdeu
+  etapaEm      DateTime?
   meta         String    @default("{}")
   dueAt        DateTime  @default(now())
   snoozedUntil DateTime?
@@ -590,6 +597,7 @@ model CrmTask {
 
   @@index([status, dueAt])
   @@index([userId, status])
+  @@index([etapa, updatedAt])
 }
 
 /// Registro de cada varredura da rotina, para voce saber se ela rodou mesmo.

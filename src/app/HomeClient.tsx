@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { registrarLead } from "@/lib/lead";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import { useMobileView } from "@/hooks/useMediaQuery";
@@ -64,7 +65,8 @@ export default function HomeClient({
               <Link href="/produtos" style={{ backgroundColor: "var(--gold)", color: "#16110b", fontWeight: 900, padding: isMobile ? "0.75rem 1.5rem" : "0.95rem 2.25rem", borderRadius: "0.875rem", textDecoration: "none", fontSize: isMobile ? "0.85rem" : "0.95rem", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", boxShadow: "0 4px 20px rgba(184,137,26,0.4)", width: isMobile ? "100%" : "auto" }}>
                 Ver Coleção <ArrowRight size={16} />
               </Link>
-              <a href="https://wa.me/5551986596705?text=Olá! Quero conhecer os produtos da Access Fit" target="_blank" rel="noopener noreferrer"
+              <a onClick={() => registrarLead({ origem: "home" })}
+                href="https://wa.me/5551986596705?text=Olá! Quero conhecer os produtos da Access Fit" target="_blank" rel="noopener noreferrer"
                 style={{ border: "1.5px solid rgba(255,255,255,0.2)", color: "rgba(250,246,238,0.85)", fontWeight: 700, padding: isMobile ? "0.75rem 1.5rem" : "0.95rem 2rem", borderRadius: "0.875rem", textDecoration: "none", fontSize: isMobile ? "0.85rem" : "0.95rem", backgroundColor: "rgba(255,255,255,0.06)", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", width: isMobile ? "100%" : "auto" }}>
                 📲 Falar no WhatsApp
               </a>
