@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { formatCurrency } from "@/lib/utils";
 import { ROTULO_STATUS } from "@/lib/valePresente";
 import { linkDoWhats } from "@/lib/loja";
+import { desenharFeedVale, enviarStory } from "@/lib/storyCanvas";
+import { legendaDoVale } from "@/lib/legendaVale";
 
 type Vale = {
   id: string; codigo: string; valor: number; status: string;
@@ -38,6 +40,36 @@ export default function ValePresenteAdmin() {
   const [carregando, setCarregando] = useState(true);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aviso, setAviso] = useState("");
+  const [copiado, setCopiado] = useState(false);
+  const [gerando, setGerando] = useState(false);
+
+  /*
+   * A legenda é montada no clique, não aqui no corpo do componente: esta aba
+   * fica aberta por horas e a contagem de dias congelaria na hora em que ele
+   * abriu a tela.
+   */
+  const copiarLegenda = async () => {
+    try {
+      await navigator.clipboard.writeText(legendaDoVale());
+      setCopiado(true); setTimeout(() => setCopiado(false), 2600);
+    } catch {
+      setAviso("O navegador não deixou copiar. Abre a legenda e copia à mão.");
+    }
+  };
+
+  const gerarPostDoFeed = async () => {
+    setAviso(""); setGerando(true);
+    try {
+      const blob = await desenharFeedVale();
+      const onde = await enviarStory(blob, "vale-presente-feed");
+      setAviso(onde === "compartilhado"
+        ? "Imagem gerada — escolhe o Instagram no menu que abriu."
+        : "Imagem baixada. No computador o compartilhamento direto não existe.");
+    } catch (e) {
+      setAviso(`Não deu para gerar: ${(e as Error).message}`);
+    }
+    setGerando(false);
+  };
   /** A lista de clientes, para aplicar o vale na conta de quem ganhou. */
   const [clientes, setClientes] = useState<{ id: string; name: string | null; email: string }[]>([]);
 
@@ -109,6 +141,34 @@ export default function ValePresenteAdmin() {
           {aviso}
         </div>
       )}
+
+      {/*
+        * DIVULGAR MORA AQUI, e não na tela de stories.
+        *
+        * A tela de stories é o roteiro do dia: abre, posta na ordem, fecha.
+        * Um post de feed não tem dia nem ordem — ele sai quando ele decide.
+        * Enfiado lá no meio do roteiro ele viraria mais um passo a pular.
+        */}
+      <div style={{ ...CARTAO, padding: "1rem 1.1rem", marginBottom: "1.4rem" }}>
+        <div style={{ fontWeight: 800, color: "#1a1510", marginBottom: "0.2rem" }}>Post do feed</div>
+        <p style={{ color: "#9a8060", fontSize: "0.82rem", margin: "0 0 0.8rem", lineHeight: 1.5 }}>
+          Imagem 4:5 e a legenda pronta. A contagem de dias pro Natal entra na hora de gerar,
+          então dá para usar de novo semana que vem sem sair errado.
+        </p>
+        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+          <button onClick={gerarPostDoFeed} disabled={gerando} data-acao="feed"
+            style={{ padding: "0.7rem 1.1rem", borderRadius: "0.7rem", border: "none", cursor: "pointer",
+                     backgroundColor: "#b8891a", color: "#fff", fontWeight: 800, fontSize: "0.88rem" }}>
+            {gerando ? "Gerando…" : "🖼️ Gerar a imagem"}
+          </button>
+          <button onClick={copiarLegenda} data-acao="legenda"
+            style={{ padding: "0.7rem 1.1rem", borderRadius: "0.7rem", cursor: "pointer",
+                     border: "1px solid rgba(140,100,20,0.35)", backgroundColor: "#fff",
+                     color: "#5a4a2a", fontWeight: 700, fontSize: "0.88rem" }}>
+            {copiado ? "✓ Legenda copiada" : "📋 Copiar a legenda"}
+          </button>
+        </div>
+      </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: "0.8rem", marginBottom: "1.4rem" }}>
         {[
