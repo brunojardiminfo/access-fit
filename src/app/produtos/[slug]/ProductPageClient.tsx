@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { evento, emReais } from "@/lib/pixel";
 import { useParams } from "next/navigation";
 import { useCart } from "@/store/cart";
 import { formatCurrency, parseJson } from "@/lib/utils";
@@ -56,6 +57,22 @@ export default function ProductPageClient() {
         const firstAvailable = hasSizeStock ? sizes.find(s => (sizeStock[s] ?? 0) > 0) : sizes[0];
         setSelectedSize(firstAvailable || sizes[0] || "");
         setLoading(false);
+        /*
+         * ViewContent é o que ensina a Meta QUE TIPO de peça atrai cada
+         * pessoa. Sem ele a campanha sabe que alguém visitou a loja, mas não
+         * o quê — e o público parecido que ela monta vira o de quem gosta de
+         * loja, não o de quem gosta destas peças.
+         *
+         * Disparado aqui dentro, e não num efeito separado: a peça chega por
+         * fetch, e um efeito que olhasse `product` rodaria uma vez com ele
+         * ainda nulo.
+         */
+        evento("ViewContent", {
+          ...emReais(data.price),
+          content_type: "product",
+          content_ids: [data.id],
+          content_name: data.name,
+        });
       });
   }, [params.slug]);
 
@@ -167,6 +184,12 @@ export default function ProductPageClient() {
       precoCheio: itemCheio, descontoSale: saleInfo?.discount ?? 0,
       image: images[0] || "", size: selectedSize || "Único",
       color: corAtual || "Padrão", componentName: peca || undefined, quantity: 1,
+    });
+    evento("AddToCart", {
+      ...emReais(itemPrice),
+      content_type: "product",
+      content_ids: [product.id],
+      content_name: itemName,
     });
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);

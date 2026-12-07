@@ -16,6 +16,8 @@ import CampanhaBar from "@/components/layout/CampanhaBar";
 import NotificationSubscriber from "@/components/NotificationSubscriber";
 import { SessionProvider } from "next-auth/react";
 import { headers } from "next/headers";
+import MetaPixel from "@/components/MetaPixel";
+import { auth } from "@/lib/auth";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -69,6 +71,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const headersList = await headers();
   const pathname = headersList.get("x-pathname") || "";
   const isAdmin = pathname.startsWith("/admin");
+
+  /*
+   * QUEM MEXE NA LOJA NÃO É PÚBLICO DA LOJA.
+   *
+   * Tirar o Pixel só do /admin não bastava: ele passa o dia na VITRINE,
+   * conferindo foto, preço e estoque peça por peça. Cada uma dessas visitas
+   * viraria um ViewContent, e a Meta aprenderia a procurar gente parecida
+   * com o dono — a única pessoa que nunca vai comprar. O defeito não
+   * apareceria em tela nenhuma: apareceria meses depois, como campanha cara
+   * que não vende.
+   *
+   * Por sessão, não por caminho, porque é disso que se trata: é a PESSOA que
+   * não deve ser medida, esteja ela onde estiver no site.
+   */
+  const sessao = await auth();
+  const ehDaCasa = (sessao?.user as { role?: string } | undefined)?.role === "admin";
   // No checkout a barra sai de cena: o link do WhatsApp tiraria a cliente
   // da finalização do pedido
   const isCheckout = pathname.startsWith("/checkout");
@@ -88,6 +106,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="pt-BR">
       <body className={`${inter.className} ${playfair.variable}${isAdmin ? " area-admin" : ""}`} style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+        {!isAdmin && !ehDaCasa && <MetaPixel />}
         <SessionProvider>
           <NotificationSubscriber />
           {/* Antes do menu: é a primeira coisa que a cliente vê ao abrir a
