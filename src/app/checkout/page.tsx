@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
+import { evento, emReais } from "@/lib/pixel";
 import { useSearchParams } from "next/navigation";
 import { useCart } from "@/store/cart";
 import { calcularSacola, descontoDoCupom, CAMPANHA } from "@/lib/campanha";
@@ -221,6 +222,21 @@ function CheckoutContent() {
     // trata como popup e o celular bloqueia
     const url = `https://wa.me/5551986596705?text=${encodeURIComponent(msg)}`;
     const janela = window.open(url, "_blank");
+
+    /*
+     * O evento sai ANTES do fetch, não depois.
+     *
+     * Este clique abre o WhatsApp: em celular o navegador pode congelar ou
+     * descarregar a aba assim que o app assume a tela, e um evento disparado
+     * depois do await simplesmente não chega. Compra que a Meta não vê é
+     * compra que não ensina a campanha nada.
+     */
+    evento("Purchase", {
+      ...emReais(totalFinal),
+      content_type: "product",
+      content_ids: items.map(i => i.productId),
+      num_items: items.reduce((n, i) => n + i.quantity, 0),
+    });
 
     // Criar pedido no banco
     try {

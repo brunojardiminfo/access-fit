@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CORES } from "@/lib/natal";
 import { sloganEmFrase } from "@/lib/valePresente";
+import { eventoProprio, emReais } from "@/lib/pixel";
 
 const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -61,6 +62,13 @@ export default function ValePresenteClient({
       body: JSON.stringify({ ...form, valor: Number(valor) }),
     });
     if (r.ok) {
+      /*
+       * EVENTO PRÓPRIO, não "Purchase": aqui ninguém pagou ainda. O Pix só
+       * é conferido no extrato depois. Contar isto como compra encheria a
+       * campanha de conversões que podem não existir, e a Meta passaria a
+       * procurar mais gente que pede e não paga.
+       */
+      eventoProprio("PedidoDeVale", { ...emReais(Number(valor)) });
       setPasso(3);
     } else {
       const d = await r.json().catch(() => ({}));
