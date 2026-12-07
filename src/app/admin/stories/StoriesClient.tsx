@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { desenharStory, desenharEnquete, desenharCapa, desenharBomDia, desenharValePresente, desenharNovidadeVale, enviarStory } from "@/lib/storyCanvas";
+import { desenharStory, desenharEnquete, desenharCapa, desenharBomDia, desenharValePresente, desenharNovidadeVale, desenharFeedPeca, enviarStory } from "@/lib/storyCanvas";
 import { whatsDaPeca, whatsDaEnquete } from "@/lib/loja";
+import { legendaDaPeca } from "@/lib/legendas";
 
 type Peca = {
   id: string; nome: string; categoria: string | null; foto: string;
@@ -111,6 +112,43 @@ export default function StoriesClient({
    * desenhos diferentes. A abertura abre o dia, o fechamento manda ela para
    * o direct — e um card só tentando fazer as duas coisas não faz nenhuma.
    */
+  /*
+   * O POST DE FEED DA PEÇA É OUTRO BOTÃO, não o mesmo.
+   *
+   * Story e feed não são a mesma imagem em dois tamanhos: o story some em
+   * 24h e o post fica no perfil. Juntar os dois num clique faria ele postar
+   * no feed toda peça que passa no roteiro do dia — e perfil com quatro
+   * posts por dia é o que faz a seguidora silenciar a loja.
+   */
+  const gerarFeedDaPeca = async (p: Peca) => {
+    setAviso(""); setOcupado(`feed-${p.id}`);
+    try {
+      const blob = await desenharFeedPeca({
+        nome: p.nome, categoria: p.categoria, foto: p.foto,
+        preco: p.preco, precoCheio: p.precoCheio, desconto: p.desconto,
+      });
+      const onde = await enviarStory(blob, `feed-${p.nome.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
+      setAviso(onde === "compartilhado"
+        ? "Imagem do feed gerada — escolhe o Instagram no menu que abriu."
+        : "Imagem do feed baixada. Use o botão ao lado para copiar a legenda.");
+    } catch (e) {
+      setAviso(`Não deu para gerar: ${(e as Error).message}`);
+    }
+    setOcupado(null);
+  };
+
+  const copiarLegendaDaPeca = async (p: Peca) => {
+    try {
+      await navigator.clipboard.writeText(legendaDaPeca({
+        nome: p.nome, preco: p.preco, precoCheio: p.precoCheio,
+        desconto: p.desconto, categoria: p.categoria,
+      }));
+      setCopiado(p.id); setTimeout(() => setCopiado(null), 2600);
+    } catch {
+      setAviso("O navegador não deixou copiar a legenda.");
+    }
+  };
+
   const gerarCapa = async (passo: Passo) => {
     if (!passo.capa) return;
     setAviso(""); setOcupado(`capa-${passo.slot}`);
@@ -279,6 +317,18 @@ export default function StoriesClient({
                             style={{ ...BOTAO, backgroundColor: "#b8891a", color: "#fff", cursor: ocupado === p.id ? "wait" : "pointer" }}>
                             {ocupado === p.id ? "montando…" : "Gerar imagem"}
                           </button>
+                        )}
+                        {p && (
+                          <>
+                            <button onClick={() => gerarFeedDaPeca(p)} disabled={ocupado === `feed-${p.id}`} data-feed="peca"
+                              style={{ ...BOTAO, backgroundColor: "#1f5c3a", color: "#fff" }}>
+                              {ocupado === `feed-${p.id}` ? "montando…" : "Post do feed"}
+                            </button>
+                            <button onClick={() => copiarLegendaDaPeca(p)} data-feed="legenda"
+                              style={{ ...BOTAO, backgroundColor: "#fff", color: "#5a4a2a", border: "1px solid rgba(140,100,20,0.35)" }}>
+                              {copiado === p.id ? "✓ copiada" : "Legenda do feed"}
+                            </button>
+                          </>
                         )}
                         {(passo.tipo === "vale" || passo.tipo === "novidade") && (
                           <button onClick={() => gerarVale(passo)} disabled={ocupado === `vale-${passo.slot}`}

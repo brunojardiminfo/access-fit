@@ -10,7 +10,7 @@
  */
 import { register } from 'node:module';
 register('./_alias.mjs', import.meta.url);
-const { legendaDoVale } = await import('../src/lib/legendaVale.ts');
+const { legendaDoVale } = await import('../src/lib/legendas.ts');
 const { SLOGAN_DO_VALE, sloganEmFrase } = await import('../src/lib/valePresente.ts');
 const { readdirSync, readFileSync, statSync } = await import('node:fs');
 const { join, dirname } = await import('node:path');
