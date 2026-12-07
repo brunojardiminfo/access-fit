@@ -16,6 +16,8 @@
  * Instagram, sem passar pelo site. Essas continuam entrando à mão.
  */
 
+import { origemGuardada } from "@/lib/origem";
+
 export type OrigemDoLead =
   | "peca" | "vale" | "voucher" | "checkout" | "home" | "cadastro" | "barra" | "lancamento";
 
@@ -39,7 +41,18 @@ type Dados = {
 export function registrarLead(dados: Dados) {
   if (typeof navigator === "undefined") return;
   try {
-    const corpo = JSON.stringify({ ...dados, pagina: location.pathname });
+    /*
+     * A origem guardada vai junto. Ela foi capturada quando a visitante
+     * chegou pelo link marcado, que pode ter sido dias atrás e em outra
+     * página — neste clique a URL já não tem marcação nenhuma.
+     */
+    const marcada = origemGuardada();
+    const corpo = JSON.stringify({
+      ...dados,
+      pagina: location.pathname,
+      veioDe: marcada?.origem,
+      campanha: marcada?.campanha,
+    });
     if (navigator.sendBeacon) {
       navigator.sendBeacon("/api/lead", new Blob([corpo], { type: "application/json" }));
       return;

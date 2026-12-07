@@ -17,6 +17,7 @@ import NotificationSubscriber from "@/components/NotificationSubscriber";
 import { SessionProvider } from "next-auth/react";
 import { headers } from "next/headers";
 import MetaPixel from "@/components/MetaPixel";
+import CapturaDeOrigem from "@/components/CapturaDeOrigem";
 import { auth } from "@/lib/auth";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -107,6 +108,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="pt-BR">
       <body className={`${inter.className} ${playfair.variable}${isAdmin ? " area-admin" : ""}`} style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         {!isAdmin && !ehDaCasa && <MetaPixel />}
+        {!isAdmin && <CapturaDeOrigem />}
         <SessionProvider>
           <NotificationSubscriber />
           {/* Antes do menu: é a primeira coisa que a cliente vê ao abrir a

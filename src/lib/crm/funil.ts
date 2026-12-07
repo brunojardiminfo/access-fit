@@ -22,6 +22,16 @@ import { ETAPAS, type Etapa, type CartaoDoFunil } from "./etapas";
  */
 const DIAS_DE_FECHADAS = 30;
 
+/** A origem gravada no meta, sem deixar JSON torto derrubar a tela. */
+function leuOrigem(meta: string): string | null {
+  try {
+    const v = (JSON.parse(meta || "{}") as { veioDe?: string }).veioDe;
+    return v && v !== "direto" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function funil(): Promise<Record<string, CartaoDoFunil[]>> {
   const corte = new Date(Date.now() - DIAS_DE_FECHADAS * 86400000);
 
@@ -44,6 +54,7 @@ export async function funil(): Promise<Record<string, CartaoDoFunil[]>> {
       id: t.id, etapa: t.etapa, kind: t.kind, title: t.title, detail: t.detail,
       valor: t.valueAtStake, nome: t.user?.name ?? null, telefone: t.user?.phone ?? null,
       userId: t.userId, desde: (t.etapaEm ?? t.createdAt).toISOString(),
+      veioDe: leuOrigem(t.meta),
     });
   }
   return por;
