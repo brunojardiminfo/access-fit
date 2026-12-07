@@ -11,6 +11,10 @@
 import { register } from 'node:module';
 register('./_alias.mjs', import.meta.url);
 const { legendaDoVale } = await import('../src/lib/legendaVale.ts');
+const { SLOGAN_DO_VALE, sloganEmFrase } = await import('../src/lib/valePresente.ts');
+const { readdirSync, readFileSync, statSync } = await import('node:fs');
+const { join, dirname } = await import('node:path');
+const { fileURLToPath } = await import('node:url');
 
 const ok = [], falhou = [];
 const checa = (n, c, d = '') => (c ? ok : falhou).push(n + (d ? ` (${d})` : ''));
@@ -61,6 +65,33 @@ for (const [rotulo, iso] of [['dezembro', '2026-12-07T09:00:00-03:00'], ['fevere
   // legenda do Instagram corta em 2200 caracteres
   checa(`${rotulo}: cabe no limite do Instagram`, t.length <= 2200, `${t.length} caracteres`);
 }
+
+// ── o slogan mora num lugar só ──
+/*
+ * O DEFEITO QUE ISTO IMPEDE JÁ ACONTECEU. O primeiro slogan estava digitado
+ * à mão em seis arquivos. Quando ele pediu para trocar, bastava um esquecido
+ * para a campanha dizer duas coisas diferentes ao mesmo tempo — e ninguém
+ * percebe isso olhando uma tela de cada vez.
+ *
+ * Então: o texto do slogan não pode aparecer literal em lugar nenhum do
+ * código além do arquivo que o define.
+ */
+checa('a legenda usa o slogan', legendaDoVale(new Date('2026-12-07T09:00:00-03:00')).includes(SLOGAN_DO_VALE));
+checa('sloganEmFrase começa com maiúscula',
+      sloganEmFrase() === SLOGAN_DO_VALE[0].toUpperCase() + SLOGAN_DO_VALE.slice(1), sloganEmFrase());
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const DONO = 'valePresente.ts';
+const varrer = (dir) => readdirSync(dir).flatMap(n => {
+  const cheio = join(dir, n);
+  return statSync(cheio).isDirectory() ? varrer(cheio)
+       : /\.tsx?$/.test(n) ? [cheio] : [];
+});
+const digitaram = varrer(RAIZ).filter(f =>
+  !f.endsWith(DONO) && readFileSync(f, 'utf8').includes(SLOGAN_DO_VALE));
+checa('ninguém digitou o slogan à mão fora do arquivo que o define',
+      digitaram.length === 0,
+      digitaram.map(f => f.replace(RAIZ, 'src')).join(', ') || 'nenhum');
 
 console.log('PASSOU:'); ok.forEach(o => console.log('  ✓', o));
 if (falhou.length) { console.log('FALHOU:'); falhou.forEach(f => console.log('  ✗', f)); }

@@ -25,6 +25,25 @@ export function novoCodigo(): string {
   return `AF${s}`;
 }
 
+/**
+ * O slogan do vale-presente, num lugar só.
+ *
+ * ESTAVA EM SEIS ARQUIVOS. O primeiro slogan ("o presente que não erra o
+ * tamanho") foi escrito seis vezes à mão — card do feed, card de novidade,
+ * legenda do post, página pública, texto do story. Ele quis trocar e a troca
+ * virou uma caça: bastava um esquecido para a campanha falar duas coisas ao
+ * mesmo tempo, e ninguém percebe isso olhando uma tela de cada vez.
+ *
+ * Minúsculo, porque é assim que ele aparece nos cards, em itálico. Quem
+ * precisa dele no meio de um parágrafo usa sloganEmFrase().
+ */
+export const SLOGAN_DO_VALE = "ela escolhe, você acerta";
+
+/** O mesmo slogan com inicial maiúscula, para começar frase. */
+export function sloganEmFrase(): string {
+  return SLOGAN_DO_VALE[0].toUpperCase() + SLOGAN_DO_VALE.slice(1);
+}
+
 export const VALOR_MINIMO = 50;
 export const VALOR_MAXIMO = 2000;
 

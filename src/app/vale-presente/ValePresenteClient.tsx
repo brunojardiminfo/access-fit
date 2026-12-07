@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CORES } from "@/lib/natal";
+import { sloganEmFrase } from "@/lib/valePresente";
 
 const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -92,7 +93,7 @@ export default function ValePresenteClient({
             Vale-presente
           </h1>
           <p style={{ color: "rgba(246,241,230,0.78)", fontSize: "0.95rem", lineHeight: 1.6, margin: 0 }}>
-            O presente que não erra o tamanho. Você escolhe o valor, ela escolhe
+            {sloganEmFrase()}. Você escolhe o valor, ela escolhe
             a peça que ama — na cor, no tamanho e na hora dela.
           </p>
         </div>
