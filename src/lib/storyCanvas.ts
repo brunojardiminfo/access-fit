@@ -858,6 +858,141 @@ export async function desenharCapa(
  * O ENDEREÇO APARECE ESCRITO, porque nem todo story leva link e o print
  * circula no WhatsApp depois — onde não existe "arrasta pra cima".
  */
+/**
+ * O vale-presente no formato do feed, não no do story.
+ *
+ * 1080x1350 (4:5), que é o que ocupa mais tela na linha do tempo. MAS a
+ * grade do perfil corta isso num quadrado central — então tudo o que
+ * precisa ser lido mora entre y=135 e y=1215, e o que fica fora é só fundo
+ * e enfeite. Sem esse cuidado, o post fica certo na linha do tempo e
+ * decapitado na grade, que é onde a loja é julgada de relance.
+ *
+ * MENOS TEXTO QUE O STORY, de propósito. No story a pessoa está parada
+ * naquele card; no feed ela está rolando, e o que explica é a legenda. Aqui
+ * a imagem só precisa fazer parar e dizer o nome da coisa.
+ */
+export async function desenharFeedVale(): Promise<Blob> {
+  await prepararFontes();
+
+  const LF = 1080, AF = 1350;          // 4:5
+  const SEGURO_TOPO = 150, SEGURO_BASE = 1200;   // o quadrado que a grade mostra
+
+  const canvas = document.createElement("canvas");
+  canvas.width = LF; canvas.height = AF;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  const { ouro: OURO, claro: CLARO, acento: ACENTO, natal } = paleta();
+
+  // fundo: o mesmo degradê da campanha, nas proporções deste formato
+  const fundo = ctx.createLinearGradient(0, 0, 0, AF);
+  if (natal) {
+    fundo.addColorStop(0, "#5c0f1c"); fundo.addColorStop(0.5, "#2a0e14");
+    fundo.addColorStop(1, "#123a25");
+  } else {
+    fundo.addColorStop(0, "#14101a"); fundo.addColorStop(1, "#07060a");
+  }
+  ctx.fillStyle = fundo;
+  ctx.fillRect(0, 0, LF, AF);
+
+  const halo = ctx.createRadialGradient(LF / 2, 330, 30, LF / 2, 330, 520);
+  halo.addColorStop(0, "rgba(232,199,102,0.18)");
+  halo.addColorStop(1, "rgba(232,199,102,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, LF, 900);
+
+  /*
+   * A MOLDURA FICA DENTRO DO QUADRADO SEGURO, não na borda do 4:5. Na borda
+   * ela seria cortada em cima e embaixo na grade, e sobrariam dois trilhos
+   * soltos nas laterais — pior do que não ter moldura.
+   */
+  ctx.strokeStyle = `${OURO}4d`; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(46, SEGURO_TOPO, LF - 92, SEGURO_BASE - SEGURO_TOPO, 26);
+  ctx.stroke();
+
+  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
+  if (logo) {
+    const d = 160;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(LF / 2, 330, d / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, (LF - d) / 2, 330 - d / 2, d, d);
+    ctx.restore();
+    ctx.strokeStyle = `${OURO}73`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(LF / 2, 330, d / 2 + 13, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+
+  ctx.fillStyle = `${OURO}d9`;
+  ctx.font = "700 28px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "12px";
+  ctx.fillText(natal ? "NATAL ACCESS FIT" : "ACCESS FIT", LF / 2 + 6, 486);
+  ctx.letterSpacing = "0px";
+
+  // o herói
+  ctx.fillStyle = CLARO;
+  ctx.letterSpacing = "4px";
+  let t = 124;
+  do {
+    ctx.font = `900 ${t}px Inter, system-ui, sans-serif`;
+    // para 115px da borda, não 80: a moldura entra a 46 e a palavra encostava nela
+    if (ctx.measureText("VALE-PRESENTE").width <= LF - 230) break;
+    t -= 4;
+  } while (t > 40);
+  ctx.fillText("VALE-PRESENTE", LF / 2 + 2, 614);
+  ctx.letterSpacing = "0px";
+
+  // fio com losango, na largura deste formato
+  const meio = LF / 2, vao = 24, larg = 380;
+  ctx.strokeStyle = `${OURO}80`; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(meio - larg / 2, 690); ctx.lineTo(meio - vao, 690);
+  ctx.moveTo(meio + vao, 690); ctx.lineTo(meio + larg / 2, 690);
+  ctx.stroke();
+  diamante(ctx, meio, 690, 8, `${OURO}80`);
+
+  // a promessa, na voz da loja
+  ctx.fillStyle = `${CLARO}e6`;
+  ctx.font = 'italic 400 52px "Playfair Display", Georgia, serif';
+  ctx.fillText("o presente que não erra o tamanho", LF / 2, 790);
+
+  ctx.fillStyle = `${CLARO}a6`;
+  ctx.font = "500 36px Inter, system-ui, sans-serif";
+  ctx.fillText("você escolhe o valor · ela escolhe a peça", LF / 2, 862);
+
+  // a chamada
+  const cy = 950, h = 112;
+  ctx.fillStyle = OURO;
+  ctx.beginPath(); ctx.roundRect(140, cy, LF - 280, h, 56); ctx.fill();
+  ctx.fillStyle = "#2a1008";
+  ctx.font = "900 42px Inter, system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.fillText("PEÇA O SEU NO DIRECT", LF / 2, cy + h / 2 + 2);
+  ctx.textBaseline = "alphabetic";
+
+  ctx.fillStyle = `${CLARO}8c`;
+  ctx.font = "600 30px Inter, system-ui, sans-serif";
+  ctx.fillText("accessfit.com.br/vale-presente", LF / 2, cy + h + 62);
+
+  // os brilhos, só nos cantos do quadrado seguro
+  if (natal) {
+    const cantos: [number, number, number, number][] = [
+      [118, SEGURO_TOPO + 74, 20, 0.6], [196, SEGURO_TOPO + 148, 11, 0.4],
+      [962, SEGURO_TOPO + 74, 20, 0.6], [884, SEGURO_TOPO + 148, 11, 0.4],
+      [118, SEGURO_BASE - 84, 16, 0.45], [962, SEGURO_BASE - 84, 16, 0.45],
+    ];
+    for (const [x, y, r, a] of cantos) {
+      brilho(ctx, x, y, r, `${OURO}${Math.round(a * 255).toString(16).padStart(2, "0")}`);
+    }
+    void ACENTO;
+  }
+
+  return await new Promise<Blob>((ok, erro) =>
+    canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
+}
+
 export async function desenharValePresente(): Promise<Blob> {
   await prepararFontes();
 
