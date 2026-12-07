@@ -5,7 +5,7 @@ import { formatCurrency } from "@/lib/utils";
 import { ROTULO_STATUS } from "@/lib/valePresente";
 import { linkDoWhats } from "@/lib/loja";
 import { desenharFeedVale, enviarStory } from "@/lib/storyCanvas";
-import { legendaDoVale } from "@/lib/legendaVale";
+import { legendaDoVale } from "@/lib/legendas";
 
 type Vale = {
   id: string; codigo: string; valor: number; status: string;

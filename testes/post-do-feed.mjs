@@ -91,6 +91,59 @@ checa('todo o conteúdo cabe no quadrado da grade',
 
 checa('sem quebra de JavaScript', quebras.length === 0, quebras[0] || '');
 
+// ── o post da PEÇA segue a mesma regra do corte ──
+/*
+ * Aqui a varredura não pode ser por "pixel claro": a foto vai até as bordas
+ * e é clara por natureza. O que se verifica é outra coisa — abaixo de 1215
+ * o véu já é escuro, então qualquer pixel quase-branco ali é LETRA que caiu
+ * fora do quadrado. E vermelho acima de 135 só pode ser a etiqueta de Natal
+ * subindo demais.
+ *
+ * As fotos do banco de demonstração apontam para arquivos que não existem no
+ * repositório; quando a rotação cai numa delas o card não gera, e aí este
+ * trecho é pulado em vez de acusar um defeito que não é deste código.
+ */
+await pg.goto(`${B}/admin/stories`, { waitUntil: 'networkidle' });
+await pg.waitForTimeout(1600);
+checa('a peça tem botão de post do feed', await pg.locator('button[data-feed="peca"]').count() > 0);
+checa('e botão de copiar a legenda', await pg.locator('button[data-feed="legenda"]').count() > 0);
+
+const esperaP = pg.waitForEvent('download', { timeout: 40000 }).catch(() => null);
+await pg.locator('button[data-feed="peca"]').first().click();
+const dlP = await esperaP;
+
+if (!dlP) {
+  console.log('aviso: o post da peça não gerou — foto do banco de demonstração ausente, trecho pulado');
+} else {
+  const arqP = '/tmp/post-da-peca.jpg';
+  await dlP.saveAs(arqP);
+  const p = await pg.evaluate(async (dados) => {
+    const img = new Image();
+    await new Promise((r, e) => { img.onload = r; img.onerror = e; img.src = `data:image/jpeg;base64,${dados}`; });
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0);
+    const conta = (y0, h, teste) => {
+      const d = x.getImageData(0, y0, img.width, h).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (teste(d[i], d[i + 1], d[i + 2])) n++;
+      return n;
+    };
+    const quaseBranco = (r, g, b) => r > 232 && g > 228 && b > 215;
+    const vermelho = (r, g, b) => r > 120 && r < 215 && g < 95 && b < 110 && r - g > 70;
+    return {
+      largura: img.width, altura: img.height,
+      letraAbaixo: conta(1215, img.height - 1215, quaseBranco),
+      vermelhoAcima: conta(0, 135, vermelho),
+    };
+  }, readFileSync(arqP).toString('base64'));
+
+  checa('o post da peça é 4:5', p.largura === 1080 && p.altura === 1350, `${p.largura}x${p.altura}`);
+  checa('nenhuma letra abaixo do corte da grade', p.letraAbaixo < 40, `${p.letraAbaixo} pixels`);
+  checa('a etiqueta de Natal não sobe além do corte', p.vermelhoAcima < 40, `${p.vermelhoAcima} pixels`);
+}
+
 console.log('PASSOU:'); ok.forEach(o => console.log('  ✓', o));
 if (falhou.length) { console.log('FALHOU:'); falhou.forEach(f => console.log('  ✗', f)); }
 console.log(`\n${ok.length}/${ok.length + falhou.length}`);

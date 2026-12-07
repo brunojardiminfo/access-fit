@@ -204,7 +204,7 @@ function brilho(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
  * das fotos do catálogo (a modelo fica centrada). Pendurada por um fio
  * dourado, inclinada, para ler como etiqueta de presente e não como selo.
  */
-function etiquetaDePresente(ctx: CanvasRenderingContext2D) {
+function etiquetaDePresente(ctx: CanvasRenderingContext2D, px = L - 86, py = 92) {
   const { acento, ouro, claro, natal } = paleta();
   if (!natal) return;
 
@@ -224,8 +224,6 @@ function etiquetaDePresente(ctx: CanvasRenderingContext2D) {
   ctx.letterSpacing = "0px";
   const larg = Math.max(l1, l2) + 68;
   const alt = 132;
-  const px = L - 86, py = 92;
-
   /*
    * SEM FIO. A primeira versão pendurava a etiqueta por um fio dourado que
    * subia até a borda. Sobre a foto aquilo não leu como barbante: leu como
@@ -872,6 +870,122 @@ export async function desenharCapa(
  * naquele card; no feed ela está rolando, e o que explica é a legenda. Aqui
  * a imagem só precisa fazer parar e dizer o nome da coisa.
  */
+/**
+ * A peça no formato do feed: 1080x1350, foto cheia e o preço por cima.
+ *
+ * A MESMA REGRA DO CORTE: a grade do perfil mostra só o quadrado central
+ * (135 a 1215), então nome e preço moram ali dentro. Abaixo de 1215 fica só
+ * o véu e o pé da foto — o que some na grade não faz falta.
+ *
+ * FOTO INTEIRA, NÃO CORTADA PARA PREENCHER. É a mesma decisão do story: num
+ * post que vende roupa, a roupa tem que caber na tela. Foto mais alta que
+ * 4:5 entra inteira sobre ela mesma desfocada, em vez de ter a modelo
+ * decapitada para encher o quadro.
+ *
+ * SEM BOTÃO E SEM ENDEREÇO, ao contrário do card do vale. No feed de produto
+ * quem chama é a legenda; um botão desenhado numa imagem que não é clicável
+ * promete o que a imagem não cumpre.
+ */
+export async function desenharFeedPeca(peca: PecaDoStory): Promise<Blob> {
+  await prepararFontes();
+
+  const LF = 1080, AF = 1350;
+  const SEGURO_BASE = 1215;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = LF; canvas.height = AF;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  const { ouro: OURO, fundo: PRETO, claro: CLARO, acento: ACENTO, natal } = paleta();
+
+  const fundo = ctx.createLinearGradient(0, 0, 0, AF);
+  if (natal) { fundo.addColorStop(0, "#5c0f1c"); fundo.addColorStop(1, "#123a25"); }
+  else { fundo.addColorStop(0, "#14101a"); fundo.addColorStop(1, "#07060a"); }
+  ctx.fillStyle = fundo;
+  ctx.fillRect(0, 0, LF, AF);
+
+  const [foto, logo] = await Promise.all([
+    carregar(peca.foto),
+    carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement),
+  ]);
+  pecaNaArea(ctx, foto, { x: 0, y: 0, w: LF, h: AF });
+
+  // véu só na parte de baixo: a foto fica limpa onde ela é a peça
+  const veu = ctx.createLinearGradient(0, 760, 0, AF);
+  veu.addColorStop(0, veuDoFundo(PRETO, 0));
+  veu.addColorStop(0.5, veuDoFundo(PRETO, 0.86));
+  veu.addColorStop(1, PRETO);
+  ctx.fillStyle = veu;
+  ctx.fillRect(0, 760, LF, AF - 760);
+
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+
+  // selo do desconto, dentro do quadrado que a grade mostra
+  if (peca.desconto > 0) {
+    const texto = `${peca.desconto}% OFF`;
+    ctx.font = "900 44px Inter, system-ui, sans-serif";
+    const larg = ctx.measureText(texto).width + 72;
+    const x = 62, y = 188, h = 88;
+    ctx.fillStyle = ACENTO;
+    ctx.beginPath(); ctx.roundRect(x, y, larg, h, 44); ctx.fill();
+    ctx.fillStyle = ACENTO === OURO ? PRETO : "#fff";
+    ctx.fillText(texto, x + 36, y + h / 2 + 2);
+  }
+
+  /*
+   * Mais para dentro do que no story: lá a moldura dourada dava a folga
+   * visual da borda, e aqui não há moldura — encostada, a etiqueta lê como
+   * se tivesse sido cortada pelo enquadramento.
+   */
+  if (natal) etiquetaDePresente(ctx, LF - 124, 186);
+
+  ctx.textBaseline = "alphabetic";
+
+  // nome e preço: o bloco inteiro acima de 1215
+  if (peca.categoria) {
+    ctx.fillStyle = OURO;
+    ctx.font = "700 30px Inter, system-ui, sans-serif";
+    ctx.letterSpacing = "6px";
+    ctx.fillText(peca.categoria.toUpperCase(), 62, SEGURO_BASE - 196);
+    ctx.letterSpacing = "0px";
+  }
+
+  ctx.fillStyle = CLARO;
+  escreverCabendo(ctx, peca.nome.trim(), 62, SEGURO_BASE - 126, LF - 124, 72);
+
+  ctx.fillStyle = peca.desconto > 0 ? OURO : CLARO;
+  ctx.font = "900 92px Inter, system-ui, sans-serif";
+  const txtPreco = moeda(peca.preco);
+  ctx.fillText(txtPreco, 62, SEGURO_BASE - 28);
+
+  if (peca.desconto > 0) {
+    const w0 = ctx.measureText(txtPreco).width;
+    ctx.font = "600 40px Inter, system-ui, sans-serif";
+    ctx.fillStyle = `${CLARO}8c`;
+    const antigo = moeda(peca.precoCheio);
+    const xa = 62 + w0 + 26;
+    ctx.fillText(antigo, xa, SEGURO_BASE - 40);
+    const w = ctx.measureText(antigo).width;
+    ctx.strokeStyle = `${CLARO}8c`; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(xa, SEGURO_BASE - 53); ctx.lineTo(xa + w, SEGURO_BASE - 53); ctx.stroke();
+  }
+
+  // o logo no canto oposto ao preço, ainda dentro do quadrado
+  if (logo) {
+    const d = 92;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(LF - 62 - d / 2, SEGURO_BASE - 70, d / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, LF - 62 - d, SEGURO_BASE - 70 - d / 2, d, d);
+    ctx.restore();
+  }
+
+  return await new Promise<Blob>((ok, erro) =>
+    canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
+}
+
 export async function desenharFeedVale(): Promise<Blob> {
   await prepararFontes();
 

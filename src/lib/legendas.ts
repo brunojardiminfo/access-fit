@@ -2,7 +2,7 @@ import { natalAtivo, diasParaONatal } from "@/lib/natal";
 import { SLOGAN_DO_VALE } from "@/lib/valePresente";
 
 /**
- * A legenda do post do vale-presente, pronta para colar no Instagram.
+ * As legendas dos posts de feed, prontas para colar no Instagram.
  *
  * MORA AQUI E NÃO NUM ARQUIVO QUE EU MANDE UMA VEZ. A campanha vai até o
  * dia 25 e ele vai postar mais de uma vez; legenda mandada por conversa
@@ -43,4 +43,45 @@ Como funciona:
 Chama no direct ou acessa accessfit.com.br/vale-presente 💛
 
 #AccessFit #ValePresente #PresenteDeNatal #ModaFitness #FitnessFeminino #PortoAlegre #NatalAccessFit`;
+}
+
+
+/**
+ * A legenda do post de uma peça.
+ *
+ * A IMAGEM JÁ DIZ NOME E PREÇO. Repetir os dois na primeira linha da legenda
+ * é o erro mais comum de loja no feed: gasta a única linha que aparece antes
+ * do "mais" com informação que a pessoa acabou de ler na foto. Então a
+ * legenda começa pelo que a foto NÃO mostra — como a peça veste, para que
+ * serve — e o preço entra depois, quando ela já quer saber.
+ *
+ * O TAMANHO NÃO É PERGUNTADO AQUI. "qual seu tamanho?" na legenda não gera
+ * resposta: gera scroll. O convite é para o direct, onde ele responde.
+ */
+export function legendaDaPeca(
+  { nome, preco, precoCheio, desconto, categoria }: {
+    nome: string; preco: number; precoCheio: number; desconto: number; categoria?: string | null;
+  },
+  agora: Date = new Date(),
+): string {
+  const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const natal = natalAtivo(agora);
+
+  const valor = desconto > 0
+    ? `De ${moeda(precoCheio)} por ${moeda(preco)} — ${desconto}% OFF.`
+    : `${moeda(preco)}.`;
+
+  const presente = natal
+    ? "\n\nServe de presente também: se não souber o tamanho dela, tem vale-presente em accessfit.com.br/vale-presente."
+    : "";
+
+  return `${nome.trim()} ✨
+
+${categoria ? `${categoria} que ` : "Peça que "}acompanha o movimento e não precisa de ajuste no meio do treino.
+
+${valor}
+
+Chama no direct que a gente te diz o tamanho certo e já separa 💛${presente}
+
+#AccessFit #ModaFitness #FitnessFeminino #PortoAlegre${natal ? " #NatalAccessFit" : ""}`;
 }
