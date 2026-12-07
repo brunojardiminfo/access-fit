@@ -54,6 +54,74 @@ checa('clicar de novo não duplica o cartão',
       `${sql(`select count(*) from "CrmTask" where kind='lead-whats'`)} cartões`);
 await anon.close();
 
+// ── 2b. a marcação do link sobrevive à navegação ──
+/*
+ * O DEFEITO QUE ISTO IMPEDE é o que torna a marcação inútil: ela entra pelo
+ * link da bio, OLHA A VITRINE, e só então chama no WhatsApp. Nesse clique a
+ * URL já não tem marcação nenhuma. Se a origem não tiver sido guardada, o
+ * cartão diz "direto" e a pergunta "o anúncio deu retorno?" fica sem
+ * resposta — sem erro em lugar nenhum.
+ */
+sql(`delete from "CrmTask" where kind='lead-whats'`);
+const vinda = await b.newContext({ viewport: { width: 420, height: 900 } });
+const pb = await vinda.newPage();
+await pb.goto(`${B}/?origem=bio&campanha=natal`, { waitUntil: 'networkidle' });
+await pb.waitForTimeout(700);
+// navega para longe: é aqui que a marcação se perderia
+await pb.goto(`${B}/produtos`, { waitUntil: 'networkidle' });
+await pb.waitForTimeout(600);
+await pb.goto(`${B}/`, { waitUntil: 'networkidle' });
+await pb.waitForTimeout(700);
+await pb.evaluate(() => {
+  const a = [...document.querySelectorAll('a')].find(x => /wa\.me/.test(x.href));
+  if (a) { a.removeAttribute('target'); a.addEventListener('click', e => e.preventDefault(), true); a.click(); }
+});
+await pb.waitForTimeout(1500);
+const meta = sql(`select coalesce(max(meta),'{}') from "CrmTask" where kind='lead-whats'`);
+checa('a origem do link sobrevive a duas navegações', /"veioDe":"bio"/.test(meta), meta);
+checa('e a campanha vem junto', /"campanha":"natal"/.test(meta), meta);
+
+// marcação velha não pode creditar venda nova
+/*
+ * Envelhecer o que ESTIVER guardado, sem supor que há algo. Quando a
+ * gravação está quebrada não há nada no localStorage, e a versão anterior
+ * disto estourava com "Cannot set properties of null" — levando junto o
+ * relatório das asserções que já tinham acusado o defeito de verdade.
+ */
+const envelheceu = await pb.evaluate(() => {
+  const cru = localStorage.getItem('af_origem');
+  if (!cru) return false;
+  const d = JSON.parse(cru);
+  d.em = Date.now() - 40 * 86400000;           // 40 dias atrás
+  localStorage.setItem('af_origem', JSON.stringify(d));
+  return true;
+});
+checa('havia marcação guardada para envelhecer', envelheceu);
+sql(`delete from "CrmTask" where kind='lead-whats'`);
+await pb.goto(`${B}/`, { waitUntil: 'networkidle' });
+await pb.waitForTimeout(700);
+await pb.evaluate(() => {
+  const a = [...document.querySelectorAll('a')].find(x => /wa\.me/.test(x.href));
+  if (a) { a.removeAttribute('target'); a.addEventListener('click', e => e.preventDefault(), true); a.click(); }
+});
+await pb.waitForTimeout(1500);
+const velha = sql(`select coalesce(max(meta),'{}') from "CrmTask" where kind='lead-whats'`);
+checa('marcação de 40 dias expira e vira "direto"', /"veioDe":"direto"/.test(velha), velha);
+await vinda.close();
+sql(`delete from "CrmTask" where kind='lead-whats'`);
+
+// recria o cartão sem marcação para o resto do teste
+const sem = await b.newContext({ viewport: { width: 420, height: 900 } });
+const ps = await sem.newPage();
+await ps.goto(`${B}/`, { waitUntil: 'networkidle' });
+await ps.waitForTimeout(700);
+await ps.evaluate(() => {
+  const a = [...document.querySelectorAll('a')].find(x => /wa\.me/.test(x.href));
+  if (a) { a.removeAttribute('target'); a.addEventListener('click', e => e.preventDefault(), true); a.click(); }
+});
+await ps.waitForTimeout(1400);
+await sem.close();
+
 // ── 3. o funil mostra o cartão e move ──
 const ctx = await b.newContext({ viewport: { width: 1200, height: 900 } });
 const pg = await ctx.newPage();

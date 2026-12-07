@@ -23,5 +23,5 @@ export const ehEtapa = (v: unknown): v is Etapa =>
 export type CartaoDoFunil = {
   id: string; etapa: string; kind: string; title: string; detail: string;
   valor: number; nome: string | null; telefone: string | null;
-  userId: string | null; desde: string;
+  userId: string | null; desde: string; veioDe: string | null;
 };

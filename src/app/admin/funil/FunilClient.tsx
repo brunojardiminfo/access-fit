@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ETAPAS, type CartaoDoFunil } from "@/lib/crm/etapas";
 import { formatCurrency } from "@/lib/utils";
 import { WHATSAPP_DA_LOJA } from "@/lib/loja";
+import { LINKS_MARCADOS, linkMarcado } from "@/lib/origem";
 
 const CARTAO = { backgroundColor: "#fff", border: "1px solid rgba(140,100,20,0.12)", borderRadius: "0.8rem" } as const;
 
@@ -78,6 +79,8 @@ export default function FunilClient() {
         Mover para Fechou ou Perdeu também tira da fila.
       </p>
 
+      <LinksMarcados />
+
       {erro && (
         <div style={{ ...CARTAO, padding: "0.8rem 1rem", marginBottom: "1rem", backgroundColor: "#fff1f1", borderColor: "rgba(192,64,64,0.4)", color: "#7a2020", fontSize: "0.84rem" }}>
           {erro}
@@ -125,6 +128,12 @@ export default function FunilClient() {
                       <span style={{ color: "#b0a08a", fontSize: "0.72rem" }}>
                         {dias(c.desde) === 0 ? "hoje" : `há ${dias(c.desde)}d`}
                       </span>
+                      {c.veioDe && (
+                        <span data-origem={c.veioDe}
+                          style={{ backgroundColor: "#f0e6d2", color: "#7a6648", fontSize: "0.68rem", fontWeight: 700, padding: "0.12rem 0.4rem", borderRadius: "0.3rem", letterSpacing: "0.03em" }}>
+                          {c.veioDe}
+                        </span>
+                      )}
                     </div>
 
                     <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.55rem", flexWrap: "wrap" }}>
@@ -157,6 +166,67 @@ export default function FunilClient() {
               </div>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+/**
+ * Os links que ele cola em cada lugar.
+ *
+ * MONTADOS NA TELA, não escritos à mão num papel. Link de marcação é uma
+ * URL com um parâmetro no fim: digitado errado uma vez, aquele lugar fica
+ * meses sem aparecer no funil e nada reclama. Aqui ele copia e cola.
+ *
+ * A base vem do próprio navegador: em produção dá accessfit.com.br, e em
+ * teste dá o endereço de teste — nunca um domínio errado colado na bio.
+ */
+function LinksMarcados() {
+  const [aberto, setAberto] = useState(false);
+  const [copiado, setCopiado] = useState<string | null>(null);
+  const base = typeof window === "undefined" ? "" : window.location.origin;
+
+  const copiar = async (texto: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(id); setTimeout(() => setCopiado(null), 2400);
+    } catch { /* o link está à vista: dá para copiar à mão */ }
+  };
+
+  return (
+    <div style={{ ...CARTAO, padding: "0.9rem 1.05rem", marginBottom: "1.1rem" }}>
+      <button onClick={() => setAberto(a => !a)} data-links="abrir"
+        style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontWeight: 800, color: "#1a1510", fontSize: "0.92rem" }}>
+        🔗 Links marcados {aberto ? "▴" : "▾"}
+      </button>
+      {!aberto && (
+        <p style={{ color: "#9a8060", fontSize: "0.8rem", margin: "0.3rem 0 0", lineHeight: 1.5 }}>
+          Use estes no lugar do endereço simples: o cartão chega no funil já dizendo de onde veio.
+        </p>
+      )}
+      {aberto && (
+        <div style={{ marginTop: "0.7rem", display: "grid", gap: "0.5rem" }}>
+          {LINKS_MARCADOS.map(l => {
+            const url = linkMarcado(base, l.caminho, l.origem);
+            return (
+              <div key={l.origem} data-link={l.origem}
+                style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap", backgroundColor: "#FAF6EE", padding: "0.5rem 0.65rem", borderRadius: "0.55rem" }}>
+                <strong style={{ fontSize: "0.8rem", color: "#5a4a2a", minWidth: 150 }}>{l.rotulo}</strong>
+                <code style={{ fontSize: "0.74rem", color: "#7a6648", wordBreak: "break-all", flex: 1 }}>{url}</code>
+                <button onClick={() => copiar(url, l.origem)}
+                  style={{ padding: "0.3rem 0.6rem", borderRadius: "0.45rem", border: "1px solid rgba(140,100,20,0.3)", backgroundColor: "#fff", cursor: "pointer", fontSize: "0.76rem", fontWeight: 700, color: "#5a4a2a" }}>
+                  {copiado === l.origem ? "✓" : "copiar"}
+                </button>
+              </div>
+            );
+          })}
+          <p style={{ color: "#9a8060", fontSize: "0.76rem", margin: "0.2rem 0 0", lineHeight: 1.5 }}>
+            A marcação fica guardada por 30 dias: se ela entrar pela bio hoje e só chamar
+            na quinta, o cartão ainda vai dizer “bio”. Anúncio da Meta já manda a marcação
+            sozinho — não precisa alterar o link lá.
+          </p>
         </div>
       )}
     </div>

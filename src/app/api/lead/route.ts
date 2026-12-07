@@ -44,6 +44,11 @@ export async function POST(req: Request) {
     const key = `lead:${d.origem}:${quem}:${hoje}`;
 
     const peca = typeof d.pecaNome === "string" ? d.pecaNome.slice(0, 120) : "";
+    const limpa = (v: unknown) =>
+      typeof v === "string" ? v.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24) : "";
+    const veioDe = limpa(d.veioDe);
+    const campanha = limpa(d.campanha);
+
     const detalhe = [
       peca && `Peça: ${peca}`,
       typeof d.pagina === "string" ? `Página: ${d.pagina.slice(0, 80)}` : null,
@@ -63,6 +68,9 @@ export async function POST(req: Request) {
         valueAtStake: Number(d.valor) > 0 ? Number(d.valor) : 0,
         etapa: "chamar",
         etapaEm: new Date(),
+        // a atribuição vai no meta, não no detalhe: o cartão lê de lá para
+        // mostrar a etiqueta, e relatório futuro agrupa sem fazer parse de texto
+        meta: JSON.stringify({ veioDe: veioDe || "direto", ...(campanha ? { campanha } : {}) }),
       },
     });
   } catch {
