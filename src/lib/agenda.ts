@@ -1,5 +1,6 @@
 import { bastidorDoDia, saudacaoDoDia, type PecaDaPauta } from "@/lib/pauta";
 import { natalAtivo, diasParaONatal } from "@/lib/natal";
+import { sloganEmFrase } from "@/lib/valePresente";
 
 /**
  * A agenda da semana: que categoria em que dia, e o roteiro de cada dia.
@@ -246,7 +247,7 @@ export function montarRoteiro(
     passos.push({
       slot: passos.length + 1, tipo: "novidade", etiqueta: "Novidade",
       instrucao: "Imagem pronta. Este é o card que faz parar — posta ele primeiro, e o próximo logo em seguida.",
-      texto: "NOVIDADE 🎁 Agora a Access Fit tem vale-presente. O presente que não erra o tamanho — vem ver 👇",
+      texto: `NOVIDADE 🎁 Agora a Access Fit tem vale-presente. ${sloganEmFrase()} — vem ver 👇`,
     });
 
   }

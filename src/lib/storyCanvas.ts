@@ -23,6 +23,7 @@ export type PecaDoStory = {
 
 const L = 1080, A = 1920;
 import { natalAtivo, diasParaONatal } from "@/lib/natal";
+import { SLOGAN_DO_VALE } from "@/lib/valePresente";
 
 /**
  * As cores do story mudam com a época.
@@ -956,11 +957,20 @@ export async function desenharFeedVale(): Promise<Blob> {
   // a promessa, na voz da loja
   ctx.fillStyle = `${CLARO}e6`;
   ctx.font = 'italic 400 52px "Playfair Display", Georgia, serif';
-  ctx.fillText("o presente que não erra o tamanho", LF / 2, 790);
+  ctx.fillText(SLOGAN_DO_VALE, LF / 2, 790);
 
   ctx.fillStyle = `${CLARO}a6`;
   ctx.font = "500 36px Inter, system-ui, sans-serif";
-  ctx.fillText("você escolhe o valor · ela escolhe a peça", LF / 2, 862);
+  /*
+   * "define" e "monta", não "escolhe" duas vezes. O slogan que vem logo
+   * acima já usa o verbo escolher, e a linha antiga o repetia mais duas —
+   * três vezes em dois renques. É o mesmo tique que ele pegou nas frases do
+   * bom dia lendo a semana inteira de uma vez.
+   *
+   * (E o slogan não aparece citado aqui de propósito: comentário que repete
+   * o texto envelhece calado na próxima vez que ele trocar a frase.)
+   */
+  ctx.fillText("você define o valor · ela monta o look", LF / 2, 862);
 
   // a chamada
   const cy = 950, h = 112;
@@ -1148,10 +1158,17 @@ export async function desenharNovidadeVale(): Promise<Blob> {
   ctx.font = "160px serif";
   ctx.fillText("🎁", L / 2, 1000);
 
+  /*
+   * QUEBRADO NA HORA, não escrito em duas linhas à mão. O slogan antigo
+   * ocupava duas e estava digitado assim; trocar por um de quatro palavras
+   * deixaria a segunda linha vazia. Agora o card aceita qualquer slogan.
+   */
   ctx.fillStyle = OURO;
   ctx.font = "600 42px Inter, system-ui, sans-serif";
-  ctx.fillText("O presente que não", L / 2, 1190);
-  ctx.fillText("erra o tamanho", L / 2, 1250);
+  const doVale = quebrarEquilibrado(ctx, SLOGAN_DO_VALE, L - 220);
+  // o bloco fica centrado no mesmo ponto, caia ele em uma linha ou em duas
+  const y0 = 1190 + (2 - doVale.length) * 30;
+  doVale.forEach((linha, i) => ctx.fillText(linha, L / 2, y0 + i * 60));
 
   // a seta para o próximo story: este card não fecha nada, ele abre
   /*

@@ -1,4 +1,5 @@
 import { natalAtivo, diasParaONatal } from "@/lib/natal";
+import { SLOGAN_DO_VALE } from "@/lib/valePresente";
 
 /**
  * A legenda do post do vale-presente, pronta para colar no Instagram.
@@ -20,8 +21,8 @@ export function legendaDoVale(agora: Date = new Date()): string {
   const dias = diasParaONatal(agora);
 
   const abertura = natal
-    ? "Chegou o Vale-Presente Access Fit — o presente que não erra o tamanho."
-    : "Vale-Presente Access Fit: o presente que não erra o tamanho.";
+    ? `Chegou o Vale-Presente Access Fit — ${SLOGAN_DO_VALE}.`
+    : `Vale-Presente Access Fit: ${SLOGAN_DO_VALE}.`;
 
   const prazo = !natal ? ""
     : dias <= 1
