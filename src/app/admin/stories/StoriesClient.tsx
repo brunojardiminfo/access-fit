@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { desenharStory, desenharEnquete, desenharCapa, desenharBomDia, desenharValePresente, desenharNovidadeVale, desenharFeedPeca, enviarStory } from "@/lib/storyCanvas";
+import { desenharStory, desenharEnquete, desenharCapa, desenharBomDia, desenharValePresente, desenharNovidadeVale, desenharFeedPeca, desenharFotoDoPacote, enviarStory } from "@/lib/storyCanvas";
 import { whatsDaPeca, whatsDaEnquete } from "@/lib/loja";
 import { legendaDaPeca } from "@/lib/legendas";
 
@@ -131,6 +131,23 @@ export default function StoriesClient({
       setAviso(onde === "compartilhado"
         ? "Imagem do feed gerada — escolhe o Instagram no menu que abriu."
         : "Imagem do feed baixada. Use o botão ao lado para copiar a legenda.");
+    } catch (e) {
+      setAviso(`Não deu para gerar: ${(e as Error).message}`);
+    }
+    setOcupado(null);
+  };
+
+  const gerarFotoDoPacote = async (p: Peca) => {
+    setAviso(""); setOcupado(`pacote-${p.id}`);
+    try {
+      const blob = await desenharFotoDoPacote({
+        nome: p.nome, categoria: p.categoria, foto: p.foto,
+        preco: p.preco, precoCheio: p.precoCheio, desconto: p.desconto,
+      });
+      const onde = await enviarStory(blob, `pacote-${p.nome.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
+      setAviso(onde === "compartilhado"
+        ? "Imagem gerada — escolhe o Instagram no menu que abriu."
+        : "Imagem baixada. É a peça ao fundo com o cartão por cima.");
     } catch (e) {
       setAviso(`Não deu para gerar: ${(e as Error).message}`);
     }
@@ -323,6 +340,10 @@ export default function StoriesClient({
                             <button onClick={() => gerarFeedDaPeca(p)} disabled={ocupado === `feed-${p.id}`} data-feed="peca"
                               style={{ ...BOTAO, backgroundColor: "#1f5c3a", color: "#fff" }}>
                               {ocupado === `feed-${p.id}` ? "montando…" : "Post do feed"}
+                            </button>
+                            <button onClick={() => gerarFotoDoPacote(p)} disabled={ocupado === `pacote-${p.id}`} data-feed="pacote"
+                              style={{ ...BOTAO, backgroundColor: "#7a4fb3", color: "#fff" }}>
+                              {ocupado === `pacote-${p.id}` ? "montando…" : "Foto do pacote"}
                             </button>
                             <button onClick={() => copiarLegendaDaPeca(p)} data-feed="legenda"
                               style={{ ...BOTAO, backgroundColor: "#fff", color: "#5a4a2a", border: "1px solid rgba(140,100,20,0.35)" }}>
