@@ -986,6 +986,104 @@ export async function desenharFeedPeca(peca: PecaDoStory): Promise<Blob> {
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
 }
 
+/**
+ * O cartão que vai dentro da caixa, pronto para imprimir.
+ *
+ * 10x10cm a 300dpi (1181px). Não é post: é papel. A gráfica pede o arquivo
+ * nessa medida e o resto é problema dela.
+ *
+ * FUNDO CLARO, NÃO O VINHO DA MARCA. Cartão escuro 10x10 é um banho de
+ * tinta: encarece, borra no corte e sai com a cor diferente a cada lote. O
+ * creme da marca já é o fundo de papel que a loja usa, e o dourado aparece
+ * nele.
+ *
+ * O DOURADO AQUI É O ESCURO (#b8891a), não o #e8c766 das telas. Dourado
+ * claro sobre creme tem contraste quase nenhum no papel — na tela parece
+ * delicado, impresso some. Foi o único ajuste de cor que a mudança de meio
+ * obrigou.
+ *
+ * MARGEM LARGA de propósito: o corte da gráfica varia uns milímetros, e
+ * texto encostado na borda sai decapitado em parte da tiragem.
+ */
+export async function desenharCartaoDaCaixa(): Promise<Blob> {
+  await prepararFontes();
+
+  const L10 = 1181, A10 = 1181;          // 10x10cm a 300dpi
+  const MARGEM = 130;                     // ~1,1cm: folga para o corte
+  const CREME = "#f6f1e6", TINTA = "#1a1510", OURO = "#b8891a";
+
+  const canvas = document.createElement("canvas");
+  canvas.width = L10; canvas.height = A10;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  ctx.fillStyle = CREME;
+  ctx.fillRect(0, 0, L10, A10);
+
+  // fio fino de contorno, bem dentro da área segura
+  ctx.strokeStyle = `${OURO}55`; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(MARGEM - 44, MARGEM - 44, L10 - (MARGEM - 44) * 2, A10 - (MARGEM - 44) * 2, 16);
+  ctx.stroke();
+
+  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
+  if (logo) {
+    const d = 190;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(L10 / 2, MARGEM + 110, d / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, (L10 - d) / 2, MARGEM + 110 - d / 2, d, d);
+    ctx.restore();
+  }
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+
+  ctx.fillStyle = OURO;
+  ctx.font = "700 24px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "11px";
+  ctx.fillText("ACCESS FIT", L10 / 2 + 5, MARGEM + 262);
+  ctx.letterSpacing = "0px";
+
+  // a frase, na mesma voz dos stories
+  ctx.fillStyle = `${TINTA}cc`;
+  ctx.font = 'italic 400 54px "Playfair Display", Georgia, serif';
+  ctx.fillText("seu novo favorito", L10 / 2, MARGEM + 400);
+
+  ctx.fillStyle = TINTA;
+  ctx.letterSpacing = "6px";
+  escreverCabendo(ctx, "CHEGOU", L10 / 2 + 3, MARGEM + 510, L10 - MARGEM * 2 - 40, 104);
+  ctx.letterSpacing = "0px";
+
+  const meio = L10 / 2, vao = 22, larg = 300, yFio = MARGEM + 580;
+  ctx.strokeStyle = `${OURO}99`; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(meio - larg / 2, yFio); ctx.lineTo(meio - vao, yFio);
+  ctx.moveTo(meio + vao, yFio); ctx.lineTo(meio + larg / 2, yFio);
+  ctx.stroke();
+  diamante(ctx, meio, yFio, 7, OURO);
+
+  ctx.fillStyle = `${TINTA}99`;
+  ctx.font = "500 30px Inter, system-ui, sans-serif";
+  ctx.fillText("obrigada por vestir Access Fit.", L10 / 2, MARGEM + 660);
+  ctx.fillText("marca a gente ao usar — a gente reposta.", L10 / 2, MARGEM + 706);
+
+  ctx.fillStyle = OURO;
+  ctx.font = "800 28px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "3px";
+  ctx.fillText("@use_accessfit", L10 / 2 + 2, A10 - MARGEM - 46);
+  ctx.letterSpacing = "0px";
+  ctx.fillStyle = `${TINTA}80`;
+  ctx.font = "500 26px Inter, system-ui, sans-serif";
+  ctx.fillText("accessfit.com.br", L10 / 2, A10 - MARGEM - 6);
+
+  /*
+   * PNG, não JPEG. Gráfica trabalha melhor com arquivo sem perda, e num
+   * fundo chapado o JPEG ainda deixa sujeira visível em volta das letras.
+   */
+  return await new Promise<Blob>((ok, erro) =>
+    canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar o cartão"))), "image/png"));
+}
+
 export async function desenharFeedVale(): Promise<Blob> {
   await prepararFontes();
 

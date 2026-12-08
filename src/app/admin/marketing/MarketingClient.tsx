@@ -1,4 +1,5 @@
 "use client";
+import { desenharCartaoDaCaixa, enviarStory } from "@/lib/storyCanvas";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -166,6 +167,8 @@ export default function MarketingClient({ gastosMarketing, totalMarketing, campa
         <h1 style={{ fontSize: "1.75rem", fontWeight: 900, color: "#1a1510" }}>📣 Marketing</h1>
         <p style={{ color: "#9a8060", fontSize: "0.875rem", marginTop: "0.2rem" }}>Campanhas, clientes e estratégias</p>
       </div>
+
+      <CartaoDaCaixa />
 
       {/* Abas */}
       <div style={{ display: "flex", gap: "0.25rem", marginBottom: "1.5rem", overflowX: "auto", borderBottom: "2px solid rgba(140,100,20,0.1)" }}>
@@ -842,6 +845,49 @@ export default function MarketingClient({ gastosMarketing, totalMarketing, campa
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+
+/**
+ * O cartão que vai dentro da caixa.
+ *
+ * Fica no Marketing e não no Stories porque não é post: é papel que vai
+ * para a gráfica uma vez e depois é só reimprimir. Posto aqui ele é
+ * encontrado quando o assunto é "o que mandar junto com a peça".
+ */
+function CartaoDaCaixa() {
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState("");
+
+  const gerar = async () => {
+    setOcupado(true); setAviso("");
+    try {
+      const blob = await desenharCartaoDaCaixa();
+      const onde = await enviarStory(blob, "cartao-da-caixa-accessfit");
+      setAviso(onde === "baixado"
+        ? "Arquivo baixado. É esse que vai para a gráfica."
+        : "Arquivo gerado — escolhe onde salvar.");
+    } catch (e) {
+      setAviso(`Não deu para gerar: ${(e as Error).message}`);
+    }
+    setOcupado(false);
+  };
+
+  return (
+    <div style={{ backgroundColor: "#fff", border: "1px solid rgba(140,100,20,0.12)", borderRadius: "1rem", padding: "1rem 1.1rem", marginBottom: "1.4rem" }}>
+      <div style={{ fontWeight: 800, color: "#1a1510", marginBottom: "0.2rem" }}>🎴 Cartão da caixa</div>
+      <p style={{ color: "#9a8060", fontSize: "0.82rem", margin: "0 0 0.8rem", lineHeight: 1.55 }}>
+        O cartãozinho que vai dentro do pedido, no padrão da loja. Sai em PNG de 10×10&nbsp;cm
+        a 300&nbsp;dpi — é o arquivo que a gráfica pede. Depois de impresso, ele é o que aparece
+        na foto do pacote.
+      </p>
+      <button onClick={gerar} disabled={ocupado} data-acao="cartao"
+        style={{ padding: "0.7rem 1.1rem", borderRadius: "0.7rem", border: "none", cursor: ocupado ? "wait" : "pointer", backgroundColor: "#b8891a", color: "#fff", fontWeight: 800, fontSize: "0.88rem" }}>
+        {ocupado ? "Gerando…" : "Baixar o arquivo de impressão"}
+      </button>
+      {aviso && <p style={{ color: "#5a4a2a", fontSize: "0.8rem", marginTop: "0.6rem" }}>{aviso}</p>}
     </div>
   );
 }
