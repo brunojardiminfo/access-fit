@@ -1005,76 +1005,172 @@ export async function desenharFeedPeca(peca: PecaDoStory): Promise<Blob> {
  * MARGEM LARGA de propósito: o corte da gráfica varia uns milímetros, e
  * texto encostado na borda sai decapitado em parte da tiragem.
  */
-export async function desenharCartaoDaCaixa(): Promise<Blob> {
-  await prepararFontes();
+const CREME_DO_CARTAO = "#f6f1e6", TINTA_DO_CARTAO = "#1a1510", OURO_DO_CARTAO = "#b8891a";
 
-  const L10 = 1181, A10 = 1181;          // 10x10cm a 300dpi
-  const MARGEM = 130;                     // ~1,1cm: folga para o corte
-  const CREME = "#f6f1e6", TINTA = "#1a1510", OURO = "#b8891a";
+/**
+ * Pinta o cartão dentro de um quadrado, na escala que couber.
+ *
+ * Existe separado porque o mesmo cartão aparece em dois lugares: o arquivo
+ * de 10x10 que vai para a gráfica e a foto do pacote, onde ele entra
+ * pequeno sobre a peça. Desenhar duas vezes significaria mudar a frase num
+ * lugar e esquecer no outro — e os dois são a mesma peça de papel.
+ *
+ * Tudo em proporção do lado, para o cartão pequeno não virar outro desenho.
+ */
+function pintarCartao(ctx: CanvasRenderingContext2D, x0: number, y0: number, lado: number,
+                      logo: HTMLImageElement | null) {
+  const k = lado / 1181;                 // escala a partir do tamanho de impressão
+  const px = (v: number) => v * k;
+  const MARGEM = px(130);
+  const meioX = x0 + lado / 2;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = L10; canvas.height = A10;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("canvas indisponível");
+  ctx.save();
+  ctx.fillStyle = CREME_DO_CARTAO;
+  ctx.fillRect(x0, y0, lado, lado);
 
-  ctx.fillStyle = CREME;
-  ctx.fillRect(0, 0, L10, A10);
-
-  // fio fino de contorno, bem dentro da área segura
-  ctx.strokeStyle = `${OURO}55`; ctx.lineWidth = 2;
+  ctx.strokeStyle = `${OURO_DO_CARTAO}55`;
+  ctx.lineWidth = Math.max(1, px(2));
   ctx.beginPath();
-  ctx.roundRect(MARGEM - 44, MARGEM - 44, L10 - (MARGEM - 44) * 2, A10 - (MARGEM - 44) * 2, 16);
+  ctx.roundRect(x0 + MARGEM - px(44), y0 + MARGEM - px(44),
+                lado - (MARGEM - px(44)) * 2, lado - (MARGEM - px(44)) * 2, px(16));
   ctx.stroke();
 
-  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
   if (logo) {
-    const d = 190;
+    const d = px(190);
     ctx.save();
-    ctx.beginPath(); ctx.arc(L10 / 2, MARGEM + 110, d / 2, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(logo, (L10 - d) / 2, MARGEM + 110 - d / 2, d, d);
+    ctx.beginPath(); ctx.arc(meioX, y0 + MARGEM + px(110), d / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, meioX - d / 2, y0 + MARGEM + px(110) - d / 2, d, d);
     ctx.restore();
   }
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
 
-  ctx.fillStyle = OURO;
-  ctx.font = "700 24px Inter, system-ui, sans-serif";
-  ctx.letterSpacing = "11px";
-  ctx.fillText("ACCESS FIT", L10 / 2 + 5, MARGEM + 262);
+  ctx.fillStyle = OURO_DO_CARTAO;
+  ctx.font = `700 ${px(24)}px Inter, system-ui, sans-serif`;
+  ctx.letterSpacing = `${px(11)}px`;
+  ctx.fillText("ACCESS FIT", meioX + px(5), y0 + MARGEM + px(262));
   ctx.letterSpacing = "0px";
 
-  // a frase, na mesma voz dos stories
-  ctx.fillStyle = `${TINTA}cc`;
-  ctx.font = 'italic 400 54px "Playfair Display", Georgia, serif';
-  ctx.fillText("seu novo favorito", L10 / 2, MARGEM + 400);
+  ctx.fillStyle = `${TINTA_DO_CARTAO}cc`;
+  ctx.font = `italic 400 ${px(54)}px "Playfair Display", Georgia, serif`;
+  ctx.fillText("seu novo favorito", meioX, y0 + MARGEM + px(400));
 
-  ctx.fillStyle = TINTA;
-  ctx.letterSpacing = "6px";
-  escreverCabendo(ctx, "CHEGOU", L10 / 2 + 3, MARGEM + 510, L10 - MARGEM * 2 - 40, 104);
+  ctx.fillStyle = TINTA_DO_CARTAO;
+  ctx.letterSpacing = `${px(6)}px`;
+  escreverCabendo(ctx, "CHEGOU", meioX + px(3), y0 + MARGEM + px(510), lado - MARGEM * 2 - px(40), px(104));
   ctx.letterSpacing = "0px";
 
-  const meio = L10 / 2, vao = 22, larg = 300, yFio = MARGEM + 580;
-  ctx.strokeStyle = `${OURO}99`; ctx.lineWidth = 2;
+  const vao = px(22), larg = px(300), yFio = y0 + MARGEM + px(580);
+  ctx.strokeStyle = `${OURO_DO_CARTAO}99`;
+  ctx.lineWidth = Math.max(1, px(2));
   ctx.beginPath();
-  ctx.moveTo(meio - larg / 2, yFio); ctx.lineTo(meio - vao, yFio);
-  ctx.moveTo(meio + vao, yFio); ctx.lineTo(meio + larg / 2, yFio);
+  ctx.moveTo(meioX - larg / 2, yFio); ctx.lineTo(meioX - vao, yFio);
+  ctx.moveTo(meioX + vao, yFio); ctx.lineTo(meioX + larg / 2, yFio);
   ctx.stroke();
-  diamante(ctx, meio, yFio, 7, OURO);
+  diamante(ctx, meioX, yFio, px(7), OURO_DO_CARTAO);
 
-  ctx.fillStyle = `${TINTA}99`;
-  ctx.font = "500 30px Inter, system-ui, sans-serif";
-  ctx.fillText("obrigada por vestir Access Fit.", L10 / 2, MARGEM + 660);
-  ctx.fillText("marca a gente ao usar — a gente reposta.", L10 / 2, MARGEM + 706);
+  ctx.fillStyle = `${TINTA_DO_CARTAO}99`;
+  ctx.font = `500 ${px(30)}px Inter, system-ui, sans-serif`;
+  ctx.fillText("obrigada por vestir Access Fit.", meioX, y0 + MARGEM + px(660));
+  ctx.fillText("marca a gente ao usar — a gente reposta.", meioX, y0 + MARGEM + px(706));
 
-  ctx.fillStyle = OURO;
-  ctx.font = "800 28px Inter, system-ui, sans-serif";
-  ctx.letterSpacing = "3px";
-  ctx.fillText("@use_accessfit", L10 / 2 + 2, A10 - MARGEM - 46);
+  ctx.fillStyle = OURO_DO_CARTAO;
+  ctx.font = `800 ${px(28)}px Inter, system-ui, sans-serif`;
+  ctx.letterSpacing = `${px(3)}px`;
+  ctx.fillText("@use_accessfit", meioX + px(2), y0 + lado - MARGEM - px(46));
   ctx.letterSpacing = "0px";
-  ctx.fillStyle = `${TINTA}80`;
-  ctx.font = "500 26px Inter, system-ui, sans-serif";
-  ctx.fillText("accessfit.com.br", L10 / 2, A10 - MARGEM - 6);
+  ctx.fillStyle = `${TINTA_DO_CARTAO}80`;
+  ctx.font = `500 ${px(26)}px Inter, system-ui, sans-serif`;
+  ctx.fillText("accessfit.com.br", meioX, y0 + lado - MARGEM - px(6));
+  ctx.restore();
+}
+
+/**
+ * A foto do pacote: a peça ao fundo, o cartão por cima.
+ *
+ * O QUE ISTO É E O QUE NÃO É. Ele mandou um flat-lay de concorrente — peça
+ * dobrada, mão segurando um cartão. Aquilo é fotografia: roupa de verdade,
+ * luz de janela, mão. Isto é a composição digital mais próxima que dá para
+ * montar com o que a loja já tem — a foto do catálogo ao fundo e o cartão
+ * desenhado por cima, inclinado e com sombra. Serve para postar hoje;
+ * quando ele imprimir o cartão, a foto de verdade fica melhor.
+ *
+ * O FUNDO ENTRA DESFOCADO E ESCURECIDO, e não é enfeite: as fotos do
+ * catálogo são de modelo vestindo, não de peça dobrada. Cartão nítido
+ * sobre um rosto nítido briga; desfocado, a foto vira tecido e o cartão
+ * vira o assunto, que é o que a referência faz.
+ *
+ * Mesma regra de corte do resto do feed: o cartão inteiro mora dentro do
+ * quadrado que a grade do perfil mostra.
+ */
+export async function desenharFotoDoPacote(peca: PecaDoStory): Promise<Blob> {
+  await prepararFontes();
+
+  const LF = 1080, AF = 1350;
+  const canvas = document.createElement("canvas");
+  canvas.width = LF; canvas.height = AF;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  const [foto, logo] = await Promise.all([
+    carregar(peca.foto),
+    carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement),
+  ]);
+
+  // a peça preenche o quadro: aqui ela é superfície, não vitrine
+  ctx.save();
+  ctx.filter = "blur(7px)";
+  pecaPreenchendo(ctx, foto, { x: -20, y: -20, w: LF + 40, h: AF + 40 });
+  ctx.restore();
+
+  // véu quente, para o creme do cartão não gritar sobre a foto
+  ctx.fillStyle = "rgba(26,21,16,0.30)";
+  ctx.fillRect(0, 0, LF, AF);
+
+  /*
+   * O cartão inclinado e com sombra. Reto e sem sombra ele lê como adesivo
+   * colado na imagem; inclinado três graus, lê como objeto pousado sobre a
+   * peça — que é a diferença entre parecer montagem e parecer foto.
+   */
+  const lado = 660;
+  const cx = LF / 2, cy = 660;            // bem dentro do quadrado da grade
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-3.2 * Math.PI / 180);
+  ctx.shadowColor = "rgba(0,0,0,0.42)";
+  ctx.shadowBlur = 46;
+  ctx.shadowOffsetY = 18;
+  // a sombra precisa de uma forma opaca antes do cartão: o fillRect de
+  // dentro de pintarCartao a herdaria em cada desenho seguinte
+  ctx.fillStyle = CREME_DO_CARTAO;
+  ctx.fillRect(-lado / 2, -lado / 2, lado, lado);
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  pintarCartao(ctx, -lado / 2, -lado / 2, lado, logo);
+  ctx.restore();
+
+  // o nome da peça embaixo, discreto: a foto não diz o que é
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "rgba(246,241,230,0.92)";
+  ctx.font = "700 38px Inter, system-ui, sans-serif";
+  escreverCabendo(ctx, peca.nome.trim(), LF / 2, 1148, LF - 200, 38);
+
+  return await new Promise<Blob>((ok, erro) =>
+    canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.93));
+}
+
+export async function desenharCartaoDaCaixa(): Promise<Blob> {
+  await prepararFontes();
+
+  const L10 = 1181;                       // 10x10cm a 300dpi
+  const canvas = document.createElement("canvas");
+  canvas.width = L10; canvas.height = L10;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
+  pintarCartao(ctx, 0, 0, L10, logo);
 
   /*
    * PNG, não JPEG. Gráfica trabalha melhor com arquivo sem perda, e num
