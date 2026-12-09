@@ -90,13 +90,21 @@ function carregar(src: string): Promise<HTMLImageElement> {
 const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Texto que não estoura a largura: diminui a fonte até caber. */
+/**
+ * Escreve encolhendo até caber na largura dada.
+ *
+ * `fonte` existe porque o cartão da caixa usa a serifada em itálico: sem
+ * ela, a função trocava a fonte por Inter no meio do desenho e o cartão
+ * saía com a frase na tipografia errada — sem erro nenhum, só errado.
+ */
 function escreverCabendo(
   ctx: CanvasRenderingContext2D, texto: string, x: number, y: number,
-  larguraMax: number, tamanhoInicial: number, peso = 900,
+  larguraMax: number, tamanhoInicial: number, peso: number | string = 900,
+  fonte = "Inter, system-ui, sans-serif",
 ) {
   let t = tamanhoInicial;
   do {
-    ctx.font = `${peso} ${t}px Inter, system-ui, sans-serif`;
+    ctx.font = `${peso} ${t}px ${fonte}`;
     if (ctx.measureText(texto).width <= larguraMax) break;
     t -= 4;
   } while (t > 28);
@@ -1052,9 +1060,16 @@ function pintarCartao(ctx: CanvasRenderingContext2D, x0: number, y0: number, lad
   ctx.fillText("ACCESS FIT", meioX + px(5), y0 + MARGEM + px(262));
   ctx.letterSpacing = "0px";
 
+  /*
+   * Encolhe se não couber, em vez de vazar. A frase já mudou uma vez
+   * ("seu novo favorito" → esta, que é mais longa) e vai mudar de novo; com
+   * fillText puro, a próxima atravessaria a margem do corte sem avisar.
+   */
   ctx.fillStyle = `${TINTA_DO_CARTAO}cc`;
   ctx.font = `italic 400 ${px(54)}px "Playfair Display", Georgia, serif`;
-  ctx.fillText("seu novo favorito", meioX, y0 + MARGEM + px(400));
+  escreverCabendo(ctx, "seu pré-treino favorito", meioX, y0 + MARGEM + px(400),
+                  lado - MARGEM * 2 - px(40), px(54), "italic 400",
+                  '"Playfair Display", Georgia, serif');
 
   ctx.fillStyle = TINTA_DO_CARTAO;
   ctx.letterSpacing = `${px(6)}px`;
@@ -1149,12 +1164,12 @@ export async function desenharFotoDoPacote(peca: PecaDoStory): Promise<Blob> {
   pintarCartao(ctx, -lado / 2, -lado / 2, lado, logo);
   ctx.restore();
 
-  // o nome da peça embaixo, discreto: a foto não diz o que é
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "rgba(246,241,230,0.92)";
-  ctx.font = "700 38px Inter, system-ui, sans-serif";
-  escreverCabendo(ctx, peca.nome.trim(), LF / 2, 1148, LF - 200, 38);
+  /*
+   * SEM O NOME DA PEÇA. Ele tirou, e a referência que ele mandou também não
+   * tem texto nenhum sobre a foto — quem diz o que é, ali, é a legenda. Nome
+   * escrito por cima transformava a imagem num anúncio de produto, e o que
+   * ela quer dizer é outra coisa: que chegou um pacote.
+   */
 
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.93));
