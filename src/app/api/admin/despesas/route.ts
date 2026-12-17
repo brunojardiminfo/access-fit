@@ -13,6 +13,25 @@ function monthToDueDate(month: string): Date {
   return new Date(Date.UTC(y, m - 1, 10, 12, 0, 0));
 }
 
+/**
+ * Quinze dias por parcela, a partir da data que ele escolher.
+ *
+ * O FORNECEDOR QUE PAGA ASSIM É UM SÓ (Miss Blessed, por um aplicativo de
+ * crediário), mas o recurso não é preso ao nome dele: nome de fornecedor
+ * muda, e um `if (nome === "Miss Blessed")` quebraria calado no dia em que
+ * ele corrigisse um acento no cadastro.
+ *
+ * SÃO 15 DIAS CORRIDOS, não "dia 1 e dia 15". Os dois chamam-se quinzena e
+ * dão resultados diferentes a partir do segundo mês. Escolhi o literal
+ * porque é o que o crediário costuma fazer, e porque a data de cada parcela
+ * continua editável uma a uma se o aplicativo dele contar do outro jeito.
+ */
+function addDays(date: Date, n: number): Date {
+  const d = new Date(date);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d;
+}
+
 function addMonths(date: Date, n: number): Date {
   const d = new Date(date);
   d.setMonth(d.getMonth() + n);
@@ -74,16 +93,38 @@ export async function POST(req: Request) {
   if (!date) return NextResponse.json({ error: "Data obrigatória" }, { status: 400 });
 
   const isCard = paymentMethod === "cartao_credito";
+  /*
+   * O quinzenal não é cartão: o parcelamento vem de um aplicativo de
+   * crediário do fornecedor. Antes, parcelar só existia dentro do cartão —
+   * e era por isso que a compra da Miss Blessed não fechava: ou ele lançava
+   * tudo num mês só, ou mentia que foi no cartão para conseguir parcelar.
+   */
+  const isQuinzenal = paymentMethod === "quinzenal";
+  const entrada = isQuinzenal ? Math.max(0, parseFloat(body.entrada || "0") || 0) : 0;
   // Parcelado divide o valor; recorrente repete o valor cheio todo mês. Eram a
   // mesma coisa no código, e lançar uma assinatura mensal de R$ 113,48 "em 12x"
   // virava doze cobranças de R$ 9,46.
   const recorrente = body.modo === "recorrente";
-  const totalInst = isCard && installments > 1 ? parseInt(installments) : 1;
-  const instAmt = recorrente ? parseFloat(amount) : parseFloat((amount / totalInst).toFixed(2));
+  const totalInst = (isCard || isQuinzenal) && installments > 1 ? parseInt(installments) : 1;
+  // No quinzenal a entrada sai do total antes de dividir: ela é paga na hora,
+  // não é uma das parcelas. Dividir o total cheio inflaria cada parcela.
+  const aParcelar = isQuinzenal ? parseFloat(amount) - entrada : parseFloat(amount);
+  if (isQuinzenal && aParcelar < 0)
+    return NextResponse.json({ error: "A entrada é maior que o total da compra" }, { status: 400 });
+  const instAmt = recorrente ? parseFloat(amount) : parseFloat((aParcelar / totalInst).toFixed(2));
   const groupId = totalInst > 1 ? randomUUID() : null;
 
   // dueDate vem como "YYYY-MM" → converte para dia 10
-  const firstDue = isCard && dueDate ? monthToDueDate(dueDate) : (dueDate ? new Date(dueDate) : null);
+  /*
+   * O cartão pede o MÊS da fatura; o quinzenal pede a DATA da primeira
+   * parcela. Um "YYYY-MM" aqui viraria sempre dia 10, e a contagem de 15 em
+   * 15 dias sairia errada já na primeira.
+   */
+  const firstDue = isCard && dueDate ? monthToDueDate(dueDate)
+    : isQuinzenal && dueDate ? dateOnly(dueDate)
+    : (dueDate ? new Date(dueDate) : null);
+  if (isQuinzenal && totalInst > 1 && !firstDue)
+    return NextResponse.json({ error: "Informe a data da 1ª parcela" }, { status: 400 });
 
   if (totalInst === 1) {
     const expense = await prisma.expense.create({
@@ -100,14 +141,37 @@ export async function POST(req: Request) {
   }
 
   const created = [];
+
+  /*
+   * A ENTRADA É UMA LINHA PRÓPRIA, na data da compra.
+   *
+   * Ela já saiu do caixa no dia; embutir no total parcelado jogaria esse
+   * dinheiro para o futuro e o mês da compra apareceria mais leve do que
+   * foi. Fica no mesmo groupId que as parcelas, então continua sendo uma
+   * compra só quando ele olhar por fornecedor.
+   */
+  if (isQuinzenal && entrada > 0) {
+    created.push(await prisma.expense.create({
+      data: {
+        date: dateOnly(date),
+        description: `${description.trim()} (entrada)`,
+        amount: entrada, category: category || "outros",
+        paymentMethod: "quinzenal",
+        supplierId: supplierId || null, notes: notes || null,
+        dueDate: dateOnly(date), installments: totalInst, installmentNumber: 0,
+        groupId,
+      },
+    }));
+  }
+
   for (let i = 0; i < totalInst; i++) {
-    const due = addMonths(firstDue!, i);
+    const due = isQuinzenal ? addDays(firstDue!, i * 15) : addMonths(firstDue!, i);
     const isLast = i === totalInst - 1;
     // Na recorrente cada mês é o valor cheio. No parcelado a última parcela
     // absorve a sobra do arredondamento, para a soma fechar com o total.
     const parcAmt = recorrente
       ? instAmt
-      : isLast ? parseFloat((amount - instAmt * (totalInst - 1)).toFixed(2)) : instAmt;
+      : isLast ? parseFloat((aParcelar - instAmt * (totalInst - 1)).toFixed(2)) : instAmt;
     created.push(await prisma.expense.create({
       data: {
         /**
@@ -129,7 +193,7 @@ export async function POST(req: Request) {
         // fatia de uma compra. O mês do vencimento já separa uma da outra.
         description: recorrente ? description.trim() : `${description.trim()} (${i + 1}/${totalInst})`,
         amount: parcAmt, category: category || "outros",
-        paymentMethod: "cartao_credito",
+        paymentMethod: isQuinzenal ? "quinzenal" : "cartao_credito",
         supplierId: supplierId || null, notes: notes || null,
         dueDate: due,
         installments: recorrente ? 1 : totalInst,

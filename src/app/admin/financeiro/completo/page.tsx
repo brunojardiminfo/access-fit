@@ -17,6 +17,9 @@ const PAYMENTS = [
   { value: "cartao_credito", label: "Cartão de Crédito" },
   { value: "cartao_debito", label: "Cartão de Débito" },
   { value: "boleto", label: "Boleto" },
+  // Crediário do fornecedor (a Miss Blessed paga assim): entrada + parcelas
+  // de 15 em 15 dias. Não é cartão, e era por isso que não fechava.
+  { value: "quinzenal", label: "Parcelado quinzenal (app do fornecedor)" },
   { value: "dinheiro", label: "Dinheiro" },
 ];
 
@@ -197,7 +200,7 @@ export default function FinanceiroPage() {
   const [filterCategory, setFilterCategory] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState({ date: today(), description: "", amount: "", category: "outros", paymentMethod: "pix", supplierId: "", notes: "", installments: "1", dueDate: "", modo: "parcelado" });
+  const [form, setForm] = useState({ date: today(), description: "", amount: "", category: "outros", paymentMethod: "pix", supplierId: "", notes: "", installments: "1", dueDate: "", modo: "parcelado", entrada: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [showSupplierForm, setShowSupplierForm] = useState(false);
@@ -241,19 +244,22 @@ export default function FinanceiroPage() {
   useEffect(() => { if (tab === "lancamentos") { loadExpenses(); if (suppliers.length === 0) fetch("/api/admin/fornecedores").then(r => r.json()).then(setSuppliers); } }, [tab, loadExpenses]);
   useEffect(() => { if (tab === "cartao") loadCardExpenses(); }, [tab, loadCardExpenses]);
 
-  const openNew = () => { setEditId(null); setForm({ date: today(), description: "", amount: "", category: "outros", paymentMethod: "pix", supplierId: "", notes: "", installments: "1", dueDate: "", modo: "parcelado" }); setError(""); setShowForm(true); };
-  const openEdit = (e: Expense) => { setEditId(e.id); setForm({ date: e.date.split("T")[0], description: e.description, amount: String(e.amount), category: e.category, paymentMethod: e.paymentMethod, supplierId: e.supplier?.id || "", notes: e.notes || "", installments: String(e.installments || 1), dueDate: e.dueDate ? e.dueDate.substring(0,7) : "", modo: "parcelado" }); setError(""); setShowForm(true); };
+  const openNew = () => { setEditId(null); setForm({ date: today(), description: "", amount: "", category: "outros", paymentMethod: "pix", supplierId: "", notes: "", installments: "1", dueDate: "", modo: "parcelado", entrada: "" }); setError(""); setShowForm(true); };
+  const openEdit = (e: Expense) => { setEditId(e.id); setForm({ date: e.date.split("T")[0], description: e.description, amount: String(e.amount), category: e.category, paymentMethod: e.paymentMethod, supplierId: e.supplier?.id || "", notes: e.notes || "", installments: String(e.installments || 1), dueDate: e.dueDate ? e.dueDate.substring(0,7) : "", modo: "parcelado", entrada: "" }); setError(""); setShowForm(true); };
 
   const handleSave = async () => {
     if (!form.description.trim()) { setError("Informe a descrição."); return; }
     const amt = parseFloat(form.amount.replace(",", "."));
     if (!amt || amt <= 0) { setError("Informe um valor válido."); return; }
     const isCard = form.paymentMethod === "cartao_credito";
+    const isQuinzenal = form.paymentMethod === "quinzenal";
     const parcelas = parseInt(form.installments) || 1;
     if (isCard && parcelas > 1 && !form.dueDate) { setError(form.modo === "recorrente" ? "Informe o mês da 1ª cobrança." : "Informe o mês da 1ª parcela."); return; }
+    if (isQuinzenal && parcelas > 1 && !form.dueDate) { setError("Informe a data da 1ª parcela."); return; }
+    const entradaNum = isQuinzenal ? parseFloat((form.entrada || "0").replace(",", ".")) || 0 : 0;
     setSaving(true); setError("");
     const url = editId ? `/api/admin/despesas/${editId}` : "/api/admin/despesas";
-    const res = await fetch(url, { method: editId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, amount: amt, installments: parcelas, modo: isCard ? form.modo : "parcelado" }) });
+    const res = await fetch(url, { method: editId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, amount: amt, installments: parcelas, entrada: entradaNum, modo: isCard ? form.modo : "parcelado" }) });
     setSaving(false);
     if (res.ok) { setShowForm(false); loadExpenses(); } else { const d = await res.json(); setError(d.error || "Erro ao salvar."); }
   };
@@ -293,7 +299,7 @@ export default function FinanceiroPage() {
         {tab === "lancamentos" && (
           <div style={{ display: "flex", gap: "0.75rem" }}>
             <a href="/admin/fornecedores" style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", backgroundColor: "#fff", border: "1px solid rgba(184,137,26,0.3)", color: "#b8891a", fontWeight: 700, fontSize: "0.8rem", padding: "0.5rem 1rem", borderRadius: "0.625rem", textDecoration: "none" }}>🏭 Fornecedores</a>
-            <button onClick={openNew} style={{ backgroundColor: "#b8891a", color: "#fff", fontWeight: 700, fontSize: "0.875rem", padding: "0.6rem 1.25rem", borderRadius: "0.75rem", border: "none", cursor: "pointer" }}>+ Nova Despesa</button>
+            <button onClick={openNew} data-acao="nova-despesa" style={{ backgroundColor: "#b8891a", color: "#fff", fontWeight: 700, fontSize: "0.875rem", padding: "0.6rem 1.25rem", borderRadius: "0.75rem", border: "none", cursor: "pointer" }}>+ Nova Despesa</button>
           </div>
         )}
       </div>
@@ -319,7 +325,7 @@ export default function FinanceiroPage() {
       {/* Abas */}
       <div style={{ display: "flex", gap: "0.25rem", marginBottom: "1.5rem", borderBottom: "2px solid rgba(140,100,20,0.1)" }}>
         {[{ key: "caixa", label: "💰 Caixa" }, { key: "fluxo", label: "📈 Fluxo de Caixa" }, { key: "vendas", label: "📊 Vendas" }, { key: "lancamentos", label: "📋 Lançamentos" }, { key: "cartao", label: "💳 Cartão de Crédito" }].map(t => (
-          <button key={t.key} onClick={() => setTab(t.key as any)}
+          <button key={t.key} data-aba={t.key} onClick={() => setTab(t.key as any)}
             style={{ padding: "0.6rem 1.25rem", border: "none", borderBottom: `3px solid ${tab === t.key ? "#b8891a" : "transparent"}`, backgroundColor: "transparent", fontWeight: 700, fontSize: "0.875rem", color: tab === t.key ? "#b8891a" : "#9a8060", cursor: "pointer", marginBottom: "-2px" }}>
             {t.label}
           </button>
@@ -945,6 +951,54 @@ export default function FinanceiroPage() {
                 <div><label style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5a4a2a", display: "block", marginBottom: "0.4rem" }}>Categoria</label><select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} style={inp()}>{CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
                 <div><label style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5a4a2a", display: "block", marginBottom: "0.4rem" }}>Pagamento</label><select value={form.paymentMethod} onChange={e => setForm(f => ({ ...f, paymentMethod: e.target.value, installments: "1", dueDate: "", modo: "parcelado" }))} style={inp()}>{PAYMENTS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}</select></div>
               </div>
+              {form.paymentMethod === "quinzenal" && (
+                <div style={{ backgroundColor: "#eef6f0", border: "1px solid rgba(31,92,58,0.22)", borderRadius: "0.75rem", padding: "0.9rem 1rem", display: "grid", gap: "0.7rem" }}>
+                  <p style={{ fontSize: "0.75rem", fontWeight: 800, color: "#1f5c3a", margin: 0 }}>🗓️ Entrada + parcelas de 15 em 15 dias</p>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: "0.7rem" }}>
+                    <div>
+                      <label style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5a4a2a", display: "block", marginBottom: "0.4rem" }}>Entrada (hoje)</label>
+                      <input value={form.entrada} onChange={e => setForm(f => ({ ...f, entrada: e.target.value }))}
+                        placeholder="0,00" data-campo="entrada" style={inp()} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5a4a2a", display: "block", marginBottom: "0.4rem" }}>Parcelas quinzenais</label>
+                      <select value={form.installments} onChange={e => setForm(f => ({ ...f, installments: e.target.value }))} data-campo="parcelas-quinzenais" style={inp()}>
+                        {[1,2,3,4,5,6,8,10,12].map(n => <option key={n} value={n}>{n}x</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5a4a2a", display: "block", marginBottom: "0.4rem" }}>Data da 1ª parcela</label>
+                      <input type="date" value={form.dueDate} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} data-campo="primeira-parcela" style={inp()} />
+                    </div>
+                  </div>
+
+                  {/*
+                    A CONTA FICA À VISTA ANTES DE SALVAR.
+                    Entrada e parcelamento é onde a conta dele não fechava; ver
+                    "entrada X + 4 de Y = Z" na tela é o que deixa o erro de
+                    digitação aparecer antes de virar seis lançamentos errados.
+                  */}
+                  {(() => {
+                    const total = parseFloat((form.amount || "0").replace(",", ".")) || 0;
+                    const ent = parseFloat((form.entrada || "0").replace(",", ".")) || 0;
+                    const n = parseInt(form.installments) || 1;
+                    if (total <= 0) return null;
+                    if (ent > total) return (
+                      <p style={{ fontSize: "0.78rem", color: "#c04040", fontWeight: 700, margin: 0 }}>
+                        A entrada é maior que o total da compra.
+                      </p>
+                    );
+                    const parcela = (total - ent) / n;
+                    return (
+                      <p data-resumo="quinzenal" style={{ fontSize: "0.78rem", color: "#1f5c3a", margin: 0, lineHeight: 1.5 }}>
+                        {ent > 0 ? `Entrada de ${fmt(ent)} hoje` : "Sem entrada"} + {n}x de {fmt(parcela)} a cada 15 dias — total {fmt(total)}.
+                      </p>
+                    );
+                  })()}
+                </div>
+              )}
+
               {form.paymentMethod === "cartao_credito" && (
                 <div style={{ backgroundColor: "#f0e8ff", border: "1px solid rgba(106,48,184,0.2)", borderRadius: "0.75rem", padding: "1rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                   <p style={{ fontSize: "0.75rem", fontWeight: 800, color: "#6a30b8" }}>💳 Cartão de crédito</p>
