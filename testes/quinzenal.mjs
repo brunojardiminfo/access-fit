@@ -79,8 +79,13 @@ checa('as 4 parcelas são de R$ 200', parcelas.every(p => p.valor === 200),
  * O teste do espaçamento é o motivo deste arquivo existir: é a única coisa
  * que o jeito antigo não sabia fazer.
  */
-const esperadas = ['2026-12-20', '2027-01-04', '2027-01-19', '2027-02-03'];
-checa('as parcelas caem de 15 em 15 dias',
+/*
+ * 14 DIAS, confirmado nas três compras reais da Miss Blessed: as parcelas
+ * 2, 3 e 4 caem todas na quarta-feira, de duas em duas semanas. Eu tinha
+ * assumido 15 e errava duas das quatro datas em cada compra.
+ */
+const esperadas = ['2026-12-20', '2027-01-03', '2027-01-17', '2027-01-31'];
+checa('as parcelas caem de 14 em 14 dias',
       JSON.stringify(parcelas.map(p => p.venc)) === JSON.stringify(esperadas),
       parcelas.map(p => p.venc).join(' '));
 checa('cada parcela vive no mês em que é paga',
@@ -156,9 +161,28 @@ const campoValor = pg.locator('input').filter({ hasNot: pg.locator('[type=date]'
 void campoValor;
 await pg.locator('[data-campo="entrada"]').fill('200');
 await pg.locator('[data-campo="parcelas-quinzenais"]').selectOption('4');
+await pg.locator('[data-campo="primeira-parcela"]').fill('2026-12-20');
 await pg.waitForTimeout(400);
 const resumo = await pg.locator('[data-resumo="quinzenal"]').innerText().catch(() => '');
 checa('o resumo mostra a conta antes de salvar', /entrada/i.test(resumo) && /4x/.test(resumo), resumo || 'sem resumo');
+
+/*
+ * AS PARCELAS SÃO EDITÁVEIS, e o que vale é o que está escrito.
+ * A compra real tem parcela de 254,32 e três de 254,30 — divisão nenhuma
+ * produz isso. Sem poder corrigir linha a linha, o lançamento nunca fecha
+ * com o extrato do fornecedor.
+ */
+checa('mostra uma linha por parcela',
+      await pg.locator('[data-parcela-data]').count() === 4,
+      `${await pg.locator('[data-parcela-data]').count()}`);
+const primeiraData = await pg.locator('[data-parcela-data="0"]').inputValue();
+const segundaData = await pg.locator('[data-parcela-data="1"]').inputValue();
+checa('o palpite já vem com 14 dias entre elas',
+      primeiraData === '2026-12-20' && segundaData === '2027-01-03',
+      `${primeiraData} → ${segundaData}`);
+checa('avisa quando as parcelas não fecham com o total',
+      /somam exatamente/.test(await pg.locator('[data-bloco="parcelas"]').innerText()),
+      await pg.locator('[data-bloco="parcelas"]').innerText().then(t => t.split('\n').pop()));
 
 /*
  * A PARCELA QUINZENAL PRECISA APARECER NO "A PAGAR".

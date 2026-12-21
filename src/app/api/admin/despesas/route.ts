@@ -14,17 +14,23 @@ function monthToDueDate(month: string): Date {
 }
 
 /**
- * Quinze dias por parcela, a partir da data que ele escolher.
+ * Catorze dias por parcela, a partir da data que ele escolher.
  *
  * O FORNECEDOR QUE PAGA ASSIM É UM SÓ (Miss Blessed, por um aplicativo de
  * crediário), mas o recurso não é preso ao nome dele: nome de fornecedor
  * muda, e um `if (nome === "Miss Blessed")` quebraria calado no dia em que
  * ele corrigisse um acento no cadastro.
  *
- * SÃO 15 DIAS CORRIDOS, não "dia 1 e dia 15". Os dois chamam-se quinzena e
- * dão resultados diferentes a partir do segundo mês. Escolhi o literal
- * porque é o que o crediário costuma fazer, e porque a data de cada parcela
- * continua editável uma a uma se o aplicativo dele contar do outro jeito.
+ * CATORZE, NÃO QUINZE — e isso saiu dos dados, não de um palpite. Eu tinha
+ * assumido 15 dias e as duas compras reais da Miss Blessed desmentiram:
+ *
+ *   29/11 (dom) → 16/12, 30/12, 13/01 — todas quarta-feira
+ *   20/11 (sex) → 09/12, 23/12, 06/01 — todas quarta-feira
+ *
+ * O aplicativo cobra de duas em duas SEMANAS, em dia fixo da semana. Por
+ * isso o primeiro intervalo varia (17 dias numa compra, 19 na outra: é o
+ * salto até a quarta do ciclo) e todos os seguintes são exatamente 14.
+ * Com 14 dias a partir da primeira parcela, as duas compras batem na data.
  */
 function addDays(date: Date, n: number): Date {
   const d = new Date(date);
@@ -138,7 +144,11 @@ export async function POST(req: Request) {
   const firstDue = isCard && dueDate ? monthToDueDate(dueDate)
     : isQuinzenal && dueDate ? dateOnly(dueDate)
     : (dueDate ? new Date(dueDate) : null);
-  if (isQuinzenal && totalInst > 1 && !firstDue)
+  const temProntas = isQuinzenal && Array.isArray(body.parcelas)
+    && body.parcelas.length === totalInst
+    && body.parcelas.every((p: { dueDate?: string; amount?: number }) =>
+         typeof p?.dueDate === "string" && p.dueDate.length === 10 && Number(p?.amount) > 0);
+  if (isQuinzenal && totalInst > 1 && !firstDue && !temProntas)
     return NextResponse.json({ error: "Informe a data da 1ª parcela" }, { status: 400 });
 
   if (totalInst === 1) {
@@ -179,13 +189,33 @@ export async function POST(req: Request) {
     }));
   }
 
+  /*
+   * AS PARCELAS PODEM VIR PRONTAS, uma a uma, da tela.
+   *
+   * Eu tinha assumido 15 dias corridos. Os dados reais dele desmentiram:
+   * 29/11, 16/12, 30/12, 13/01 — intervalos de 17, 14 e 14 dias. A primeira
+   * e a última caem na grade de 15; as do meio, não. O aplicativo do
+   * fornecedor tem calendário próprio, e nenhuma fórmula minha vai adivinhar
+   * qual é.
+   *
+   * E o valor também não fecha por divisão: 4 x 254,30 dá 1017,20 numa
+   * compra de 1017,22. Dois centavos que a divisão nunca produziria no lugar
+   * certo. Então quem manda é o que está escrito na tela; a geração por 15
+   * dias fica só como primeiro palpite para ele corrigir.
+   */
+  const pronta: { dueDate: string; amount: number }[] =
+    Array.isArray(body.parcelas) ? body.parcelas : [];
+  const usarProntas = temProntas;
+
   for (let i = 0; i < totalInst; i++) {
-    const due = isQuinzenal ? addDays(firstDue!, i * 15) : addMonths(firstDue!, i);
+    const due = usarProntas ? dateOnly(pronta[i].dueDate)
+      : isQuinzenal ? addDays(firstDue!, i * 14)
+      : addMonths(firstDue!, i);
     const isLast = i === totalInst - 1;
     // Na recorrente cada mês é o valor cheio. No parcelado a última parcela
     // absorve a sobra do arredondamento, para a soma fechar com o total.
-    const parcAmt = recorrente
-      ? instAmt
+    const parcAmt = usarProntas ? Number(pronta[i].amount)
+      : recorrente ? instAmt
       : isLast ? parseFloat((aParcelar - instAmt * (totalInst - 1)).toFixed(2)) : instAmt;
     created.push(await prisma.expense.create({
       data: {
