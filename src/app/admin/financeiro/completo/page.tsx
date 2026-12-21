@@ -225,6 +225,18 @@ export default function FinanceiroPage() {
   const cardFrom = `${cardMonth}-01`;
   const cardTo = (() => { const [y, m] = cardMonth.split("-").map(Number); return `${y}-${String(m).padStart(2,"0")}-${new Date(y, m, 0).getDate()}`; })();
   const [cardSupplier, setCardSupplier] = useState("");
+  /*
+   * Cada parcela com data e valor próprios.
+   *
+   * Os dados reais da Miss Blessed desmentiram a fórmula: 29/11, 16/12,
+   * 30/12, 13/01 — intervalos de 17, 14 e 14 dias. A primeira e a última
+   * caem na grade de 15; as do meio, não. E 4 x 254,30 dá 1017,20 numa
+   * compra de 1017,22: dois centavos que divisão nenhuma põe no lugar certo.
+   * O padrão real é de 14 em 14 dias, sempre no mesmo dia da semana (as duas
+   * compras caem em quarta). Com isso o palpite acerta as datas; o que ainda
+   * precisa de mão é o centavo e a parcela que ele pagou adiantado.
+   */
+  const [linhasDaParcela, setLinhasDaParcela] = useState<{ dueDate: string; amount: string }[]>([]);
   const [cardExpenses, setCardExpenses] = useState<Expense[]>([]);
   const [cardTotal, setCardTotal] = useState(0);
 
@@ -255,6 +267,21 @@ export default function FinanceiroPage() {
     }
   }, [tab, loadCardExpenses, suppliers.length]);
 
+  useEffect(() => {
+    if (form.paymentMethod !== "quinzenal") { setLinhasDaParcela([]); return; }
+    const n = parseInt(form.installments) || 1;
+    const total = parseFloat((form.amount || "0").replace(",", ".")) || 0;
+    const ent = parseFloat((form.entrada || "0").replace(",", ".")) || 0;
+    const base = Math.max(0, total - ent);
+    const cada = n > 0 ? Math.round((base / n) * 100) / 100 : 0;
+    const inicio = form.dueDate && form.dueDate.length === 10 ? new Date(form.dueDate + "T12:00:00Z") : null;
+    setLinhasDaParcela(Array.from({ length: n }, (_, i) => {
+      const d = inicio ? new Date(inicio.getTime() + i * 14 * 86400000) : null;
+      const valor = i === n - 1 ? Math.round((base - cada * (n - 1)) * 100) / 100 : cada;
+      return { dueDate: d ? d.toISOString().slice(0, 10) : "", amount: base > 0 ? valor.toFixed(2) : "" };
+    }));
+  }, [form.paymentMethod, form.installments, form.amount, form.entrada, form.dueDate]);
+
   const openNew = () => { setEditId(null); setForm({ date: today(), description: "", amount: "", category: "outros", paymentMethod: "pix", supplierId: "", notes: "", installments: "1", dueDate: "", modo: "parcelado", entrada: "" }); setError(""); setShowForm(true); };
   const openEdit = (e: Expense) => { setEditId(e.id); setForm({ date: e.date.split("T")[0], description: e.description, amount: String(e.amount), category: e.category, paymentMethod: e.paymentMethod, supplierId: e.supplier?.id || "", notes: e.notes || "", installments: String(e.installments || 1), dueDate: e.dueDate ? e.dueDate.substring(0,7) : "", modo: "parcelado", entrada: "" }); setError(""); setShowForm(true); };
 
@@ -270,7 +297,8 @@ export default function FinanceiroPage() {
     const entradaNum = isQuinzenal ? parseFloat((form.entrada || "0").replace(",", ".")) || 0 : 0;
     setSaving(true); setError("");
     const url = editId ? `/api/admin/despesas/${editId}` : "/api/admin/despesas";
-    const res = await fetch(url, { method: editId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, amount: amt, installments: parcelas, entrada: entradaNum, modo: isCard ? form.modo : "parcelado" }) });
+    const res = await fetch(url, { method: editId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, amount: amt, installments: parcelas, entrada: entradaNum,
+        parcelas: isQuinzenal ? linhasDaParcela.map(l => ({ dueDate: l.dueDate, amount: parseFloat((l.amount || "0").replace(",", ".")) || 0 })) : undefined, modo: isCard ? form.modo : "parcelado" }) });
     setSaving(false);
     if (res.ok) { setShowForm(false); loadExpenses(); } else { const d = await res.json(); setError(d.error || "Erro ao salvar."); }
   };
@@ -972,7 +1000,7 @@ export default function FinanceiroPage() {
               </div>
               {form.paymentMethod === "quinzenal" && (
                 <div style={{ backgroundColor: "#eef6f0", border: "1px solid rgba(31,92,58,0.22)", borderRadius: "0.75rem", padding: "0.9rem 1rem", display: "grid", gap: "0.7rem" }}>
-                  <p style={{ fontSize: "0.75rem", fontWeight: 800, color: "#1f5c3a", margin: 0 }}>🗓️ Entrada + parcelas de 15 em 15 dias</p>
+                  <p style={{ fontSize: "0.75rem", fontWeight: 800, color: "#1f5c3a", margin: 0 }}>🗓️ Entrada + parcelas de 14 em 14 dias</p>
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: "0.7rem" }}>
                     <div>
@@ -993,6 +1021,50 @@ export default function FinanceiroPage() {
                   </div>
 
                   {/*
+                    CADA PARCELA EDITÁVEL, com a grade de 14 dias como palpite.
+                    Nas três compras reais as datas batem na grade; o que ainda
+                    foge dela é o centavo (1017,22 ÷ 4 = 254,305) e a parcela
+                    paga adiantada. Salvar o que está escrito aqui é o que faz
+                    o lançamento fechar com o extrato do aplicativo.
+                  */}
+                  {linhasDaParcela.length > 0 && (
+                    <div data-bloco="parcelas" style={{ display: "grid", gap: "0.4rem" }}>
+                      {linhasDaParcela.map((l, i) => (
+                        <div key={i} style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
+                          <span style={{ fontSize: "0.75rem", color: "#5a4a2a", fontWeight: 700, minWidth: 28 }}>{i + 1}ª</span>
+                          <input type="date" value={l.dueDate} data-parcela-data={i}
+                            onChange={e => setLinhasDaParcela(v => v.map((x, j) => j === i ? { ...x, dueDate: e.target.value } : x))}
+                            style={{ ...inp(), flex: "1 1 130px" }} />
+                          <input value={l.amount} data-parcela-valor={i} placeholder="0,00"
+                            onChange={e => setLinhasDaParcela(v => v.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))}
+                            style={{ ...inp(), flex: "0 1 110px" }} />
+                        </div>
+                      ))}
+                      {(() => {
+                        const soma = linhasDaParcela.reduce((n, l) => n + (parseFloat((l.amount || "0").replace(",", ".")) || 0), 0);
+                        const total = parseFloat((form.amount || "0").replace(",", ".")) || 0;
+                        const ent = parseFloat((form.entrada || "0").replace(",", ".")) || 0;
+                        const dif = Math.round((total - ent - soma) * 100) / 100;
+                        if (total <= 0) return null;
+                        /*
+                          A sobra aparece em vez de ser absorvida calada. Foi
+                          exatamente um resto de dois centavos que fez a conta
+                          dele não bater com a do fornecedor.
+                        */
+                        return Math.abs(dif) < 0.005 ? (
+                          <p style={{ fontSize: "0.76rem", color: "#1f5c3a", margin: "0.15rem 0 0" }}>
+                            ✓ as parcelas somam exatamente o que falta.
+                          </p>
+                        ) : (
+                          <p style={{ fontSize: "0.76rem", color: "#b8891a", margin: "0.15rem 0 0" }}>
+                            ⚠️ faltam {fmt(dif)} para fechar com o total — ajusta uma parcela.
+                          </p>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {/*
                     A CONTA FICA À VISTA ANTES DE SALVAR.
                     Entrada e parcelamento é onde a conta dele não fechava; ver
                     "entrada X + 4 de Y = Z" na tela é o que deixa o erro de
@@ -1011,7 +1083,7 @@ export default function FinanceiroPage() {
                     const parcela = (total - ent) / n;
                     return (
                       <p data-resumo="quinzenal" style={{ fontSize: "0.78rem", color: "#1f5c3a", margin: 0, lineHeight: 1.5 }}>
-                        {ent > 0 ? `Entrada de ${fmt(ent)} hoje` : "Sem entrada"} + {n}x de {fmt(parcela)} a cada 15 dias — total {fmt(total)}.
+                        {ent > 0 ? `Entrada de ${fmt(ent)} hoje` : "Sem entrada"} + {n}x de {fmt(parcela)} a cada 14 dias — total {fmt(total)}.
                       </p>
                     );
                   })()}
