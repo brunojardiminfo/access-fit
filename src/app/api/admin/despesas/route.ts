@@ -54,7 +54,22 @@ export async function GET(req: Request) {
   const where: any = {};
 
   if (cartao) {
-    where.paymentMethod = "cartao_credito";
+    /*
+     * A ABA DO "A PAGAR" MOSTRA TUDO QUE É PARCELADO, não só o cartão.
+     *
+     * Ela filtrava `paymentMethod = "cartao_credito"` e pronto. Quando o
+     * quinzenal entrou, as parcelas do crediário do fornecedor ficaram
+     * invisíveis: existiam no banco, somavam no mês certo, e não apareciam
+     * em NENHUMA tela que olha para a frente. Ele lançaria a compra e no
+     * dia seguinte não acharia mais o que tem a pagar.
+     *
+     * As duas coisas são a mesma pergunta — "quanto já está comprometido e
+     * quando sai" —, então vivem na mesma lista.
+     */
+    where.paymentMethod = { in: ["cartao_credito", "quinzenal"] };
+    // o filtro por fornecedor valia só na outra aba; aqui é justamente onde
+    // ele precisa ("quanto ainda falta pagar para a Miss Blessed")
+    if (supplierId) where.supplierId = supplierId;
     if (from || to) {
       where.dueDate = {};
       if (from) where.dueDate.gte = new Date(from + "T00:00:00.000Z");

@@ -160,6 +160,39 @@ await pg.waitForTimeout(400);
 const resumo = await pg.locator('[data-resumo="quinzenal"]').innerText().catch(() => '');
 checa('o resumo mostra a conta antes de salvar', /entrada/i.test(resumo) && /4x/.test(resumo), resumo || 'sem resumo');
 
+/*
+ * A PARCELA QUINZENAL PRECISA APARECER NO "A PAGAR".
+ *
+ * Esta aba filtrava só cartão de crédito. Quando o quinzenal entrou, as
+ * parcelas do crediário existiam no banco, somavam no mês certo e não
+ * apareciam em NENHUMA tela que olha para a frente — ele lançaria a compra
+ * e no dia seguinte não acharia o que falta pagar. Nada quebra; só some.
+ */
+const naAba = await pg.evaluate(async () => {
+  const r = await fetch('/api/admin/despesas?cartao=1&from=2026-12-01&to=2027-03-31');
+  const d = await r.json();
+  return (d.expenses || []).map(e => e.paymentMethod);
+});
+checa('a aba "a pagar" enxerga o quinzenal', naAba.includes('quinzenal'),
+      [...new Set(naAba)].join(' ') || 'nenhuma');
+checa('e continua enxergando o cartão', naAba.includes('cartao_credito'),
+      [...new Set(naAba)].join(' ') || 'nenhuma');
+
+// o modal de lançamento ainda está aberto e intercepta o clique na aba
+await pg.keyboard.press('Escape').catch(() => {});
+await pg.waitForTimeout(400);
+if (await pg.locator('[data-campo="entrada"]').count() > 0) {
+  await pg.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find(x => /cancelar|fechar/i.test(x.innerText || ''));
+    b?.click();
+  });
+  await pg.waitForTimeout(500);
+}
+await pg.locator('[data-aba="cartao"]').click();
+await pg.waitForTimeout(1200);
+checa('a aba tem filtro por fornecedor',
+      await pg.locator('[data-filtro="fornecedor-a-pagar"]').count() === 1);
+
 checa('sem quebra de JavaScript', quebras.length === 0, quebras[0] || '');
 
 sql(`delete from "Expense" where description like '${MARCA}%'`);

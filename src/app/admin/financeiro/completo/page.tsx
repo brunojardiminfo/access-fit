@@ -224,11 +224,13 @@ export default function FinanceiroPage() {
   const [cardMonth, setCardMonth] = useState(`${nextM.getFullYear()}-${String(nextM.getMonth()+1).padStart(2,"0")}`);
   const cardFrom = `${cardMonth}-01`;
   const cardTo = (() => { const [y, m] = cardMonth.split("-").map(Number); return `${y}-${String(m).padStart(2,"0")}-${new Date(y, m, 0).getDate()}`; })();
+  const [cardSupplier, setCardSupplier] = useState("");
   const [cardExpenses, setCardExpenses] = useState<Expense[]>([]);
   const [cardTotal, setCardTotal] = useState(0);
 
   const loadCardExpenses = useCallback(async () => {
     const params = new URLSearchParams({ cartao: "1", from: cardFrom, to: cardTo });
+    if (cardSupplier) params.set("supplierId", cardSupplier);
     const res = await fetch(`/api/admin/despesas?${params}`);
     if (res.ok) {
       const data = await res.json();
@@ -239,10 +241,19 @@ export default function FinanceiroPage() {
       const t = data.expenses.reduce((s: number, e: Expense) => s + e.amount, 0);
       setCardTotal(t);
     }
-  }, [cardFrom, cardTo]);
+  }, [cardFrom, cardTo, cardSupplier]);
 
   useEffect(() => { if (tab === "lancamentos") { loadExpenses(); if (suppliers.length === 0) fetch("/api/admin/fornecedores").then(r => r.json()).then(setSuppliers); } }, [tab, loadExpenses]);
-  useEffect(() => { if (tab === "cartao") loadCardExpenses(); }, [tab, loadCardExpenses]);
+  useEffect(() => {
+    if (tab !== "cartao") return;
+    loadCardExpenses();
+    // a lista de fornecedores só era buscada na aba de lançamentos; sem isto
+    // o filtro daqui abriria vazio
+    if (suppliers.length === 0) {
+      fetch("/api/admin/fornecedores").then(r => r.json())
+        .then(d => setSuppliers(d.suppliers || d || [])).catch(() => {});
+    }
+  }, [tab, loadCardExpenses, suppliers.length]);
 
   const openNew = () => { setEditId(null); setForm({ date: today(), description: "", amount: "", category: "outros", paymentMethod: "pix", supplierId: "", notes: "", installments: "1", dueDate: "", modo: "parcelado", entrada: "" }); setError(""); setShowForm(true); };
   const openEdit = (e: Expense) => { setEditId(e.id); setForm({ date: e.date.split("T")[0], description: e.description, amount: String(e.amount), category: e.category, paymentMethod: e.paymentMethod, supplierId: e.supplier?.id || "", notes: e.notes || "", installments: String(e.installments || 1), dueDate: e.dueDate ? e.dueDate.substring(0,7) : "", modo: "parcelado", entrada: "" }); setError(""); setShowForm(true); };
@@ -324,7 +335,7 @@ export default function FinanceiroPage() {
 
       {/* Abas */}
       <div style={{ display: "flex", gap: "0.25rem", marginBottom: "1.5rem", borderBottom: "2px solid rgba(140,100,20,0.1)" }}>
-        {[{ key: "caixa", label: "💰 Caixa" }, { key: "fluxo", label: "📈 Fluxo de Caixa" }, { key: "vendas", label: "📊 Vendas" }, { key: "lancamentos", label: "📋 Lançamentos" }, { key: "cartao", label: "💳 Cartão de Crédito" }].map(t => (
+        {[{ key: "caixa", label: "💰 Caixa" }, { key: "fluxo", label: "📈 Fluxo de Caixa" }, { key: "vendas", label: "📊 Vendas" }, { key: "lancamentos", label: "📋 Lançamentos" }, { key: "cartao", label: "💳 A pagar" }].map(t => (
           <button key={t.key} data-aba={t.key} onClick={() => setTab(t.key as any)}
             style={{ padding: "0.6rem 1.25rem", border: "none", borderBottom: `3px solid ${tab === t.key ? "#b8891a" : "transparent"}`, backgroundColor: "transparent", fontWeight: 700, fontSize: "0.875rem", color: tab === t.key ? "#b8891a" : "#9a8060", cursor: "pointer", marginBottom: "-2px" }}>
             {t.label}
@@ -896,6 +907,14 @@ export default function FinanceiroPage() {
         <div>
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1.5rem", backgroundColor: "#fff", border: "1px solid rgba(140,100,20,0.1)", borderRadius: "1rem", padding: "1rem 1.25rem" }}>
             <div><label style={{ fontSize: "0.7rem", color: "#9a8060", fontWeight: 700, display: "block", marginBottom: "0.3rem" }}>MÊS DA FATURA</label><input type="month" value={cardMonth} onChange={e => setCardMonth(e.target.value)} style={inp({ width: 180 })} /></div>
+            <div>
+              <label style={{ fontSize: "0.7rem", color: "#9a8060", fontWeight: 700, display: "block", marginBottom: "0.3rem" }}>Fornecedor</label>
+              <select value={cardSupplier} onChange={e => setCardSupplier(e.target.value)} data-filtro="fornecedor-a-pagar"
+                style={{ padding: "0.5rem 0.7rem", borderRadius: "0.5rem", border: "1px solid rgba(140,100,20,0.25)", fontSize: "0.85rem" }}>
+                <option value="">Todos</option>
+                {suppliers.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+            </div>
             <div style={{ display: "flex", gap: "0.5rem" }}>
               {[{ label: "Mês atual", fn: () => setCardMonth(`${nowDate.getFullYear()}-${String(nowDate.getMonth()+1).padStart(2,"0")}`) }, { label: "Próximo mês", fn: () => setCardMonth(`${nextM.getFullYear()}-${String(nextM.getMonth()+1).padStart(2,"0")}`) }].map(b => (
                 <button key={b.label} onClick={b.fn} style={{ backgroundColor: "#f0e8ff", border: "1px solid rgba(106,48,184,0.2)", color: "#6a30b8", fontWeight: 700, fontSize: "0.78rem", padding: "0.5rem 0.875rem", borderRadius: "0.625rem", cursor: "pointer" }}>{b.label}</button>
