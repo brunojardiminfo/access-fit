@@ -46,6 +46,7 @@ const ALL_LINKS = [
   { href: "/admin/fila",        label: "Fila de hoje", emoji: "🎯", grupo: "Clientes" },
   { href: "/admin/funil",       label: "Funil",        emoji: "🗂️", grupo: "Clientes" },
   { href: "/admin/balanco",     label: "Balanço do ano", emoji: "📅", grupo: "Sistema" },
+  { href: "/admin/diagnostico-banco", label: "Qual banco estou usando", emoji: "🔌", grupo: "Sistema" },
   { href: "/admin/devolucoes",  label: "Devoluções",   emoji: "🔄", grupo: "Clientes" },
   { href: "/admin/segmentos",   label: "Etiquetas",    emoji: "🏷️",  grupo: "Clientes" },
   { href: "/admin/followup",    label: "Follow-up",    emoji: "📩", grupo: "Clientes" },
