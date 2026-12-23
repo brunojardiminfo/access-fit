@@ -36,7 +36,7 @@ export default async function AdminPage() {
   const ano = agora.getUTCFullYear(), mes = agora.getUTCMonth();
   const inicioDoDia = new Date(agora); inicioDoDia.setUTCHours(3, 0, 0, 0);
 
-  const [esteMes, passado, grafico, vendasHoje, emAtraso, pecas] = await Promise.all([
+  const [esteMes, passado, grafico, vendasHoje, emAtraso, pecas, aPagar] = await Promise.all([
     resumoDoMes(ano, mes),
     resumoDoMes(mes === 0 ? ano - 1 : ano, mes === 0 ? 11 : mes - 1),
     ultimosMeses(6, agora),
@@ -55,6 +55,23 @@ export default async function AdminPage() {
     prisma.product.findMany({
       where: { active: true },
       select: { id: true, name: true, stock: true, price: true, images: true },
+    }),
+    /*
+     * O QUE A LOJA DEVE E AINDA NÃO PAGOU.
+     *
+     * Faltava na abertura, e é exatamente o tipo de número que muda o que ele
+     * faz hoje: as parcelas do crediário do fornecedor saem do caixa em data
+     * marcada e não apareciam em lugar nenhum antes da aba "a pagar". Só
+     * conta o que tem vencimento e não foi marcado como pago.
+     */
+    prisma.expense.findMany({
+      where: {
+        paidAt: null,
+        dueDate: { not: null, lte: new Date(agora.getTime() + 30 * 86400000) },
+        paymentMethod: { in: ["cartao_credito", "quinzenal"] },
+      },
+      select: { id: true, description: true, amount: true, dueDate: true, supplier: { select: { name: true } } },
+      orderBy: { dueDate: "asc" },
     }),
   ]);
 
@@ -89,6 +106,18 @@ export default async function AdminPage() {
       .map(p => ({ id: p.id, nome: p.name.trim(), estoque: p.stock })),
     semFoto: pecas.filter(p => parseJson<string[]>(p.images, []).filter(u => (u || "").trim()).length === 0).length,
     valorEmEstoque: arredonda(pecas.reduce((s, p) => s + p.price * Math.max(0, p.stock), 0)),
+    aPagar: {
+      total: arredonda(aPagar.reduce((s, e) => s + e.amount, 0)),
+      vencidas: aPagar.filter(e => e.dueDate! < agora).length,
+      parcelas: aPagar.slice(0, 4).map(e => ({
+        id: e.id,
+        quem: e.supplier?.name || e.description,
+        valor: arredonda(e.amount),
+        vence: e.dueDate!.toISOString().slice(0, 10),
+        atrasada: e.dueDate! < agora,
+      })),
+      quantas: aPagar.length,
+    },
   };
 
   const primeiroNome = (session.user as { name?: string })?.name?.split(" ")[0] || "";

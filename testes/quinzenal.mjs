@@ -26,6 +26,7 @@ const checa = (n, c, d = '') => (c ? ok : falhou).push(n + (d ? ` (${d})` : ''))
 const sql = q => { writeFileSync('/tmp/t-quinz.sql', q + '\n'); chmodSync('/tmp/t-quinz.sql', 0o644);
   return execSync('su postgres -c "psql -d afdemo -Atqf /tmp/t-quinz.sql"').toString().trim(); };
 
+const FORNECEDOR = 'Fornecedor Teste Quinzenal';
 const MARCA = 'TESTE QUINZENAL';
 sql(`delete from "Expense" where description like '${MARCA}%'`);
 
@@ -118,6 +119,21 @@ const r3 = await criar({
 checa('entrada maior que o total é recusada', r3.status === 400, `HTTP ${r3.status}`);
 checa('e não deixa lançamento pela metade',
       Number(sql(`select count(*) from "Expense" where description like '${MARCA} C%'`)) === 0);
+
+/*
+ * Uma compra amarrada a um fornecedor de verdade, para a tela poder ser
+ * conferida mais abaixo. Sem isso a coluna só teria travessões.
+ */
+const FORNECEDOR_ID = 'forn-teste-quinzenal';
+sql(`insert into "Supplier" (id,name,"createdAt","updatedAt")
+     values ('${FORNECEDOR_ID}','${FORNECEDOR}',now(),now())
+     on conflict (name) do nothing`);
+const rF = await criar({
+  date: '2026-12-10', description: `${MARCA} F`, amount: 400,
+  category: 'estoque', paymentMethod: 'quinzenal', installments: 2,
+  entrada: 0, dueDate: '2027-01-08', supplierId: FORNECEDOR_ID,
+});
+checa('aceita compra quinzenal com fornecedor', rF.status === 201, `HTTP ${rF.status}`);
 
 // ── o cartão continua mensal, como era ──
 const r4 = await criar({
@@ -217,9 +233,196 @@ await pg.waitForTimeout(1200);
 checa('a aba tem filtro por fornecedor',
       await pg.locator('[data-filtro="fornecedor-a-pagar"]').count() === 1);
 
+/*
+ * O FORNECEDOR PRECISA APARECER NA LINHA, não só no filtro.
+ *
+ * A tabela mostrava data, vencimento, descrição, parcela e valor — e mais
+ * nada. Com três compras do mesmo fornecedor em aberto, cada uma com quatro
+ * parcelas, a lista vira doze linhas parecidas e não dá para saber de quem
+ * é a cobrança sem abrir uma por uma. O dado já vinha da API; só não era
+ * desenhado. Nada quebra se sumir de novo — a tela fica ilegível, que é
+ * pior de achar.
+ */
+await pg.locator('input[type="month"]').fill('2027-01');
+await pg.waitForTimeout(1800);
+const colunas = await pg.locator('thead th').allInnerTexts();
+checa('a tabela do "a pagar" tem coluna de fornecedor',
+      colunas.some(c => /fornecedor/i.test(c)), colunas.join(' | '));
+const celulas = await pg.locator('[data-celula="fornecedor"]').allInnerTexts();
+checa('e a linha mostra o nome do fornecedor',
+      celulas.some(c => c.includes(FORNECEDOR)),
+      celulas.join(' | ') || 'nenhuma linha');
+
+/*
+ * AJUSTAR UMA PARCELA NÃO PODE MEXER NAS IRMÃS.
+ *
+ * O PUT que já existia trata a despesa como "a compra inteira": apaga todas
+ * as linhas do mesmo groupId e recria a série com espaçamento mensal. Se a
+ * edição de parcela fosse ligada nele, consertar a terceira parcela
+ * apagaria as outras três e devolveria datas que ninguém pediu — e o
+ * estrago só apareceria ao conferir com o extrato do fornecedor. Por isso
+ * existe uma rota separada, e por isso este teste olha as IRMÃS, não só a
+ * linha editada.
+ */
+const irmas = () => sql(`select string_agg(to_char("dueDate",'YYYY-MM-DD') || '=' || amount, ' ' order by "installmentNumber")
+                         from "Expense" where description like '${MARCA} F%'`);
+const antes = irmas();
+checa('a compra com fornecedor nasceu com 2 parcelas',
+      (antes || '').split(' ').length === 2, antes);
+
+const alvo = sql(`select id from "Expense" where description like '${MARCA} F%' order by "installmentNumber" limit 1`);
+const rP = await pg.evaluate(async (id) => {
+  const r = await fetch(`/api/admin/despesas/${id}/parcela`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dueDate: '2027-01-20', amount: 250.45 }),
+  });
+  return r.status;
+}, alvo);
+checa('a rota da parcela aceita o ajuste', rP === 200, `HTTP ${rP}`);
+
+const depois = irmas();
+checa('a parcela editada mudou data e valor',
+      /2027-01-20=250.45/.test(depois || ''), depois);
+checa('e a irmã continuou intacta',
+      (depois || '').split(' ')[1] === (antes || '').split(' ')[1],
+      `antes ${(antes||'').split(' ')[1]} → depois ${(depois||'').split(' ')[1]}`);
+checa('nenhuma parcela foi apagada no caminho',
+      (depois || '').split(' ').length === 2, depois);
+
+/*
+ * A DATA ACOMPANHA O VENCIMENTO, senão a linha continua pesando no mês
+ * antigo e o painel volta a pedir "corrigir os meses".
+ */
+const dataDaEditada = sql(`select to_char(date,'YYYY-MM-DD') from "Expense" where id = '${alvo}'`);
+checa('a data da linha acompanhou o vencimento',
+      dataDaEditada === '2027-01-20', dataDaEditada);
+
+// valor zero ou negativo é recusado, não salvo
+const rZero = await pg.evaluate(async (id) => {
+  const r = await fetch(`/api/admin/despesas/${id}/parcela`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount: 0 }),
+  });
+  return r.status;
+}, alvo);
+checa('valor zero é recusado', rZero === 400, `HTTP ${rZero}`);
+
+// a tela: clicar na linha abre o editor
+await pg.reload({ waitUntil: 'networkidle' });
+await pg.waitForTimeout(1200);
+await pg.locator('[data-aba="cartao"]').click();
+await pg.waitForTimeout(1000);
+await pg.locator('input[type="month"]').fill('2027-01');
+await pg.waitForTimeout(1800);
+const temLinha = await pg.locator('[data-linha-parcela]').count();
+checa('as linhas do "a pagar" são clicáveis', temLinha > 0, `${temLinha} linhas`);
+if (temLinha > 0) {
+  await pg.locator('[data-linha-parcela]').first().click();
+  await pg.waitForTimeout(700);
+  checa('clicar na linha abre o editor da parcela',
+        await pg.locator('[data-modal="parcela"]').count() === 1);
+  checa('o editor já vem preenchido',
+        /^\d{4}-\d{2}-\d{2}$/.test(await pg.locator('[data-campo="parcela-vencimento"]').inputValue().catch(() => '')) &&
+        (await pg.locator('[data-campo="parcela-valor"]').inputValue().catch(() => '')).length > 0,
+        `${await pg.locator('[data-campo="parcela-vencimento"]').inputValue().catch(() => '')} / ${await pg.locator('[data-campo="parcela-valor"]').inputValue().catch(() => '')}`);
+  await pg.keyboard.press('Escape').catch(() => {});
+}
+
+/*
+ * MARCAR COMO PAGA NÃO PODE APAGAR A LINHA.
+ *
+ * A tentação é remover a parcela quitada da lista. Seria errado: o gasto
+ * aconteceu e precisa continuar somando nos relatórios do mês. O que muda é
+ * deixar de ser cobrança futura. Se um dia alguém trocar isto por um
+ * delete, o balanço do mês encolhe sozinho e ninguém liga uma coisa à outra.
+ */
+const rPaga = await pg.evaluate(async (id) => {
+  const r = await fetch(`/api/admin/despesas/${id}/parcela`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paid: true }),
+  });
+  return r.status;
+}, alvo);
+checa('a parcela aceita ser marcada como paga', rPaga === 200, `HTTP ${rPaga}`);
+checa('a linha continua existindo depois de paga',
+      Number(sql(`select count(*) from "Expense" where id = '${alvo}'`)) === 1);
+checa('e o valor não foi alterado ao marcar',
+      sql(`select amount from "Expense" where id = '${alvo}'`) === '250.45',
+      sql(`select amount from "Expense" where id = '${alvo}'`));
+checa('o banco guardou a data do pagamento',
+      sql(`select case when "paidAt" is null then 'nulo' else 'preenchido' end from "Expense" where id = '${alvo}'`) === 'preenchido');
+
+// desmarcar tem que ter volta — clique errado acontece
+await pg.evaluate(async (id) => {
+  await fetch(`/api/admin/despesas/${id}/parcela`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paid: false }),
+  });
+}, alvo);
+checa('desmarcar devolve a parcela para em aberto',
+      sql(`select case when "paidAt" is null then 'nulo' else 'preenchido' end from "Expense" where id = '${alvo}'`) === 'nulo');
+
+/*
+ * O "FALTA PAGAR" É O NÚMERO QUE IMPORTA: quanto ainda sai do caixa. Se ele
+ * continuasse somando o que já foi quitado, marcar como paga não serviria
+ * para nada.
+ */
+await pg.evaluate(async (id) => {
+  await fetch(`/api/admin/despesas/${id}/parcela`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paid: true }),
+  });
+}, alvo);
+await pg.reload({ waitUntil: 'networkidle' });
+await pg.waitForTimeout(1200);
+await pg.locator('[data-aba="cartao"]').click();
+await pg.waitForTimeout(1000);
+await pg.locator('input[type="month"]').fill('2027-01');
+await pg.waitForTimeout(1800);
+/*
+ * A INVARIANTE: falta + já pago = total do mês. Procurar um valor literal no
+ * texto não serve — a primeira versão deste teste passava mesmo com o
+ * resumo mostrando o total, porque o número que ela procurava por acaso não
+ * aparecia. A conta fecha ou não fecha.
+ */
+const emReais = (t) => {
+  const m = (t || '').match(/R\$\s*([\d.]+,\d{2})/);
+  return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : null;
+};
+const falta = emReais(await pg.locator('[data-resumo="falta-pagar"]').innerText().catch(() => ''));
+const rodape = await pg.locator('[data-resumo="falta-pagar"] + p').innerText().catch(() => '');
+const jaPago = emReais(rodape);
+const noMes = emReais((rodape.split('·')[1] || ''));
+checa('o resumo separa o que falta do que já foi pago',
+      falta !== null && jaPago !== null && noMes !== null &&
+      Math.abs(falta + jaPago - noMes) < 0.01 && jaPago > 0 && falta < noMes,
+      `falta ${falta} + pago ${jaPago} = mês ${noMes}`);
+const botaoPago = await pg.locator(`[data-parcela="${alvo}"]`).getAttribute('data-paga').catch(() => null);
+checa('a linha paga aparece marcada na tela', botaoPago === 'sim', String(botaoPago));
+checa('o botão de marcar existe em todas as linhas',
+      await pg.locator('[data-acao="marcar-paga"]').count() === await pg.locator('[data-linha-parcela]').count(),
+      `${await pg.locator('[data-acao="marcar-paga"]').count()} botões / ${await pg.locator('[data-linha-parcela]').count()} linhas`);
+
+/*
+ * E A TELA INICIAL PRECISA MOSTRAR ISSO. Vendido e recebido não dizem nada
+ * sobre o que já está comprometido: a parcela vence tendo a semana sido boa
+ * ou não.
+ */
+await pg.goto(`${B}/admin`, { waitUntil: 'networkidle' });
+await pg.waitForTimeout(1800);
+checa('a tela inicial mostra o bloco "a pagar"',
+      await pg.locator('[data-painel="a-pagar"]').count() === 1);
+const valorPainel = await pg.locator('[data-valor="a-pagar"]').innerText().catch(() => '');
+checa('e traz um valor',
+      /R\$/.test(valorPainel) && !/R\$\s*0,00/.test(valorPainel), valorPainel || 'vazio');
+const textoPainel = await pg.locator('[data-painel="a-pagar"]').innerText().catch(() => '');
+checa('a parcela já paga não entra na conta da tela inicial',
+      !/250,45/.test(textoPainel), textoPainel.replace(/\n/g, ' · ').slice(0, 120));
+
 checa('sem quebra de JavaScript', quebras.length === 0, quebras[0] || '');
 
 sql(`delete from "Expense" where description like '${MARCA}%'`);
+sql(`delete from "Supplier" where id = '${FORNECEDOR_ID}'`);
 console.log('PASSOU:'); ok.forEach(o => console.log('  ✓', o));
 if (falhou.length) { console.log('FALHOU:'); falhou.forEach(f => console.log('  ✗', f)); }
 console.log(`\n${ok.length}/${ok.length + falhou.length}`);

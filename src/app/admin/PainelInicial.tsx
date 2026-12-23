@@ -22,6 +22,12 @@ export type DadosDoPainel = {
   estoqueBaixo: Peca[];
   semFoto: number;
   valorEmEstoque: number;
+  aPagar: {
+    total: number;
+    vencidas: number;
+    quantas: number;
+    parcelas: { id: string; quem: string; valor: number; vence: string; atrasada: boolean }[];
+  };
 };
 
 const CARTAO = {
@@ -67,6 +73,52 @@ export default function PainelInicial({ d }: { d: DadosDoPainel }) {
               <Link href="/admin/produtos?status=sem_estoque"
                 style={{ color: "#a03030", fontSize: "0.82rem", fontWeight: 700, textDecoration: "none", paddingTop: "0.3rem" }}>
                 📦 {d.semEstoque} peça{d.semEstoque === 1 ? "" : "s"} sem estoque na vitrine →
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── O que sai do caixa em data marcada ──
+           Vendido e recebido não dizem nada sobre o que já está comprometido.
+           Uma parcela de fornecedor vence quer a semana tenha sido boa ou não,
+           então ela abre a tela junto com o resto que exige ação. */}
+      {d.aPagar.quantas > 0 && (
+        <div data-painel="a-pagar" style={{ ...CARTAO, borderColor: d.aPagar.vencidas > 0 ? "rgba(192,64,64,0.35)" : "rgba(106,48,184,0.25)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.75rem", flexWrap: "wrap" }}>
+            <div>
+              <div style={{ color: "#6a30b8", fontSize: "0.72rem", fontWeight: 900, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                A pagar nos próximos 30 dias
+              </div>
+              <div data-valor="a-pagar" style={{ color: "#1a1510", fontSize: "1.85rem", fontWeight: 900, margin: "0.25rem 0 0.1rem" }}>
+                {formatCurrency(d.aPagar.total)}
+              </div>
+              <div style={{ color: "#9a8060", fontSize: "0.76rem" }}>
+                {d.aPagar.quantas} parcela{d.aPagar.quantas === 1 ? "" : "s"}
+                {d.aPagar.vencidas > 0 && (
+                  <span style={{ color: "#c04040", fontWeight: 800, marginLeft: "0.4rem" }}>
+                    · {d.aPagar.vencidas} vencida{d.aPagar.vencidas === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
+            </div>
+            <Link href="/admin/financeiro/completo" style={{ color: "#6a30b8", fontSize: "0.78rem", fontWeight: 700, textDecoration: "underline" }}>
+              ver tudo →
+            </Link>
+          </div>
+          <div style={{ display: "grid", gap: "0.3rem", marginTop: "0.7rem" }}>
+            {d.aPagar.parcelas.map(pa => (
+              <div key={pa.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.6rem", padding: "0.35rem 0", borderBottom: "1px solid rgba(106,48,184,0.1)" }}>
+                <span style={{ color: "#1a1510", fontSize: "0.84rem", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pa.quem}</span>
+                <span style={{ color: pa.atrasada ? "#c04040" : "#9a8060", fontSize: "0.73rem", fontWeight: pa.atrasada ? 800 : 400, whiteSpace: "nowrap" }}>
+                  {pa.vence.split("-").reverse().join("/")}{pa.atrasada ? " ⚠️" : ""}
+                </span>
+                <strong style={{ color: "#6a30b8", fontSize: "0.86rem", whiteSpace: "nowrap" }}>{formatCurrency(pa.valor)}</strong>
+              </div>
+            ))}
+            {d.aPagar.quantas > d.aPagar.parcelas.length && (
+              <Link href="/admin/financeiro/completo" style={{ color: "#6a30b8", fontSize: "0.78rem", fontWeight: 700, textDecoration: "underline", marginTop: "0.2rem" }}>
+                e mais {d.aPagar.quantas - d.aPagar.parcelas.length} →
               </Link>
             )}
           </div>
