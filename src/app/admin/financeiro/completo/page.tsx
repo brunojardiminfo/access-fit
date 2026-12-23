@@ -29,7 +29,7 @@ function firstOfMonth() { const d = new Date(); return `${d.getFullYear()}-${Str
 function lastOfMonth() { const d = new Date(); const last = new Date(d.getFullYear(), d.getMonth()+1, 0); return last.toISOString().split("T")[0]; }
 
 type Supplier = { id: string; name: string };
-type Expense = { id: string; date: string; description: string; amount: number; category: string; paymentMethod: string; notes?: string; dueDate?: string | null; installments?: number; installmentNumber?: number; supplier?: { id: string; name: string } | null };
+type Expense = { id: string; date: string; description: string; amount: number; category: string; paymentMethod: string; notes?: string; dueDate?: string | null; installments?: number; installmentNumber?: number; paidAt?: string | null; supplier?: { id: string; name: string } | null };
 type Aporte = { id: string; amount: number; date: string; description?: string | null };
 
 function nextMonthRange() {
@@ -192,6 +192,11 @@ export default function FinanceiroPage() {
   // ── LANÇAMENTOS ──
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  // editor de UMA parcela (aba "a pagar") — não mexe nas irmãs do mesmo grupo
+  const [parcelaEdit, setParcelaEdit] = useState<Expense | null>(null);
+  const [parcelaForm, setParcelaForm] = useState({ dueDate: "", amount: "" });
+  const [parcelaErro, setParcelaErro] = useState("");
+  const [salvandoParcela, setSalvandoParcela] = useState(false);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [from, setFrom] = useState(firstOfMonth());
@@ -282,6 +287,44 @@ export default function FinanceiroPage() {
     }));
   }, [form.paymentMethod, form.installments, form.amount, form.entrada, form.dueDate]);
 
+  /*
+   * MARCAR A PARCELA COMO PAGA. Não apaga a linha: o gasto aconteceu e
+   * precisa continuar somando nos relatórios do mês. O que muda é deixar de
+   * ser cobrança futura.
+   */
+  const marcarPaga = async (e: Expense, paga: boolean) => {
+    await fetch(`/api/admin/despesas/${e.id}/parcela`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paid: paga }),
+    });
+    loadCardExpenses();
+  };
+
+  const abrirParcela = (e: Expense) => {
+    setParcelaEdit(e);
+    setParcelaForm({
+      dueDate: (e.dueDate || e.date).substring(0, 10),
+      amount: String(e.amount).replace(".", ","),
+    });
+    setParcelaErro("");
+  };
+
+  const salvarParcela = async () => {
+    if (!parcelaEdit) return;
+    const valor = parseFloat(parcelaForm.amount.replace(/\./g, "").replace(",", "."));
+    if (!isFinite(valor) || valor <= 0) { setParcelaErro("O valor precisa ser maior que zero."); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(parcelaForm.dueDate)) { setParcelaErro("Informe a data do vencimento."); return; }
+    setSalvandoParcela(true); setParcelaErro("");
+    const r = await fetch(`/api/admin/despesas/${parcelaEdit.id}/parcela`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dueDate: parcelaForm.dueDate, amount: valor }),
+    });
+    setSalvandoParcela(false);
+    if (!r.ok) { setParcelaErro((await r.json().catch(() => ({}))).error || "Não consegui salvar."); return; }
+    setParcelaEdit(null);
+    loadCardExpenses();
+  };
+
   const openNew = () => { setEditId(null); setForm({ date: today(), description: "", amount: "", category: "outros", paymentMethod: "pix", supplierId: "", notes: "", installments: "1", dueDate: "", modo: "parcelado", entrada: "" }); setError(""); setShowForm(true); };
   const openEdit = (e: Expense) => { setEditId(e.id); setForm({ date: e.date.split("T")[0], description: e.description, amount: String(e.amount), category: e.category, paymentMethod: e.paymentMethod, supplierId: e.supplier?.id || "", notes: e.notes || "", installments: String(e.installments || 1), dueDate: e.dueDate ? e.dueDate.substring(0,7) : "", modo: "parcelado", entrada: "" }); setError(""); setShowForm(true); };
 
@@ -325,6 +368,14 @@ export default function FinanceiroPage() {
   const saldoPeriodo = caixaReceitas + caixaAportesTotal - caixaDespesas;
 
   const MESES = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+
+  /*
+   * O número que importa é o que AINDA FALTA SAIR do caixa. O total do mês
+   * continua visível ao lado, porque é ele que bate com a fatura do
+   * fornecedor; mas quem decide quanto separar é o em aberto.
+   */
+  const cardPago = cardExpenses.filter(e => e.paidAt).reduce((soma, e) => soma + e.amount, 0);
+  const cardEmAberto = cardExpenses.filter(e => !e.paidAt).reduce((soma, e) => soma + e.amount, 0);
 
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "2rem 1.25rem", backgroundColor: "#FAF6EE", minHeight: "100vh" }}>
@@ -950,31 +1001,96 @@ export default function FinanceiroPage() {
             </div>
           </div>
           <div style={{ backgroundColor: "#6a30b8", borderRadius: "1rem", padding: "1.25rem 1.75rem", marginBottom: "1.25rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div><p style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.75rem", fontWeight: 700 }}>TOTAL DA FATURA — {MESES[parseInt(cardMonth.split("-")[1])-1]}/{cardMonth.split("-")[0]}</p><p style={{ color: "#fff", fontSize: "1.75rem", fontWeight: 900 }}>{fmt(cardTotal)}</p></div>
+            <div>
+              <p style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.75rem", fontWeight: 700 }}>FALTA PAGAR — {MESES[parseInt(cardMonth.split("-")[1])-1]}/{cardMonth.split("-")[0]}</p>
+              <p data-resumo="falta-pagar" style={{ color: "#fff", fontSize: "1.75rem", fontWeight: 900 }}>{fmt(cardEmAberto)}</p>
+              <p style={{ color: "rgba(255,255,255,0.65)", fontSize: "0.78rem", marginTop: "0.2rem" }}>
+                {cardPago > 0 ? `${fmt(cardPago)} já pago · ` : ""}{fmt(cardTotal)} no mês
+              </p>
+            </div>
             <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8rem" }}>{cardExpenses.length} lançamentos</p>
           </div>
           <CardPaymentForm onSuccess={loadCardExpenses} />
+          <p style={{ color: "#9a8060", fontSize: "0.78rem", margin: "0 0 0.5rem 0.25rem" }}>
+            Clique numa linha para ajustar o vencimento ou o valor daquela parcela. As outras parcelas da mesma compra não mudam.
+          </p>
           <div style={{ backgroundColor: "#fff", border: "1px solid rgba(140,100,20,0.1)", borderRadius: "1rem", overflow: "hidden" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
-              <thead><tr style={{ backgroundColor: "#f0e8ff" }}>{["Compra","Vencimento","Descrição","Parcela","Valor"].map(h => <th key={h} style={{ textAlign: "left", padding: "0.75rem 1rem", color: "#6a30b8", fontWeight: 700, fontSize: "0.75rem", borderBottom: "1px solid rgba(106,48,184,0.1)" }}>{h}</th>)}</tr></thead>
+              <thead><tr style={{ backgroundColor: "#f0e8ff" }}>{["Compra","Vencimento","Fornecedor","Descrição","Parcela","Valor","Pago"].map(h => <th key={h} style={{ textAlign: "left", padding: "0.75rem 1rem", color: "#6a30b8", fontWeight: 700, fontSize: "0.75rem", borderBottom: "1px solid rgba(106,48,184,0.1)" }}>{h}</th>)}</tr></thead>
               <tbody>
-                {cardExpenses.length === 0 ? <tr><td colSpan={5} style={{ textAlign: "center", padding: "2rem", color: "#b8a080" }}>Nenhuma despesa no cartão neste período.</td></tr>
+                {cardExpenses.length === 0 ? <tr><td colSpan={7} style={{ textAlign: "center", padding: "2rem", color: "#b8a080" }}>Nenhuma despesa no cartão neste período.</td></tr>
                 : cardExpenses.map(e => {
-                  const isOverdue = e.dueDate && new Date(e.dueDate) < new Date();
+                  const paga = !!e.paidAt;
+                  const isOverdue = !paga && e.dueDate && new Date(e.dueDate) < new Date();
                   const parcelas = e.installments && e.installments > 1 ? e.installments : 1;
                   return (
-                    <tr key={e.id} style={{ borderBottom: "1px solid rgba(106,48,184,0.06)", backgroundColor: isOverdue ? "#fff0f0" : "transparent" }}>
+                    <tr key={e.id} data-linha-parcela={e.id} onClick={() => abrirParcela(e)} title="Clique para ajustar esta parcela" style={{ borderBottom: "1px solid rgba(106,48,184,0.06)", backgroundColor: paga ? "#f1f8f2" : isOverdue ? "#fff0f0" : "transparent", cursor: "pointer", opacity: paga ? 0.75 : 1 }}>
                       <td style={{ padding: "0.75rem 1rem", color: "#9a8060", fontSize: "0.8rem" }}>{new Date(e.date).toLocaleDateString("pt-BR")}</td>
                       <td style={{ padding: "0.75rem 1rem", fontWeight: 700, color: isOverdue ? "#c04040" : "#6a30b8", fontSize: "0.8rem", whiteSpace: "nowrap" }}>{e.dueDate ? new Date(e.dueDate).toLocaleDateString("pt-BR") : "—"}{isOverdue && " ⚠️"}</td>
+                      <td data-celula="fornecedor" style={{ padding: "0.75rem 1rem", color: e.supplier ? "#1a1510" : "#b8a080", fontWeight: 700, fontSize: "0.8rem", whiteSpace: "nowrap" }}>{e.supplier?.name || "—"}</td>
                       <td style={{ padding: "0.75rem 1rem", color: "#1a1510", fontWeight: 600 }}>{e.description}</td>
                       <td style={{ padding: "0.75rem 1rem", color: "#6a30b8", fontSize: "0.78rem" }}>{parcelas > 1 ? `${e.installmentNumber || 1}/${parcelas}` : "À vista"}</td>
-                      <td style={{ padding: "0.75rem 1rem", color: "#c04040", fontWeight: 700 }}>-{fmt(e.amount)}</td>
+                      <td style={{ padding: "0.75rem 1rem", color: paga ? "#9a8060" : "#c04040", fontWeight: 700, textDecoration: paga ? "line-through" : "none" }}>-{fmt(e.amount)}</td>
+                      <td style={{ padding: "0.75rem 1rem" }}>
+                        <button
+                          data-acao="marcar-paga" data-paga={paga ? "sim" : "nao"} data-parcela={e.id}
+                          title={paga ? "Paga — clique para desmarcar" : "Marcar como paga"}
+                          onClick={ev => { ev.stopPropagation(); marcarPaga(e, !paga); }}
+                          style={{
+                            backgroundColor: paga ? "#1f7a3a" : "transparent",
+                            border: paga ? "1px solid #1f7a3a" : "1px solid rgba(140,100,20,0.35)",
+                            color: paga ? "#fff" : "#9a8060",
+                            fontWeight: 800, fontSize: "0.75rem", padding: "0.35rem 0.7rem",
+                            borderRadius: "0.5rem", cursor: "pointer", whiteSpace: "nowrap",
+                          }}>
+                          {paga ? "✓ paga" : "marcar"}
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
-              {cardExpenses.length > 0 && <tfoot><tr style={{ backgroundColor: "#f0e8ff" }}><td colSpan={4} style={{ padding: "0.75rem 1rem", fontWeight: 700, color: "#6a30b8" }}>Total</td><td style={{ padding: "0.75rem 1rem", fontWeight: 900, color: "#6a30b8" }}>-{fmt(cardTotal)}</td></tr></tfoot>}
+              {cardExpenses.length > 0 && <tfoot><tr style={{ backgroundColor: "#f0e8ff" }}><td colSpan={5} style={{ padding: "0.75rem 1rem", fontWeight: 700, color: "#6a30b8" }}>Total</td><td style={{ padding: "0.75rem 1rem", fontWeight: 900, color: "#6a30b8" }}>-{fmt(cardTotal)}</td><td /></tr></tfoot>}
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de UMA parcela — aba "a pagar" */}
+      {parcelaEdit && (
+        <div onClick={() => setParcelaEdit(null)} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }}>
+          <div onClick={ev => ev.stopPropagation()} data-modal="parcela" style={{ backgroundColor: "#FAF6EE", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: 440, boxShadow: "0 20px 60px rgba(0,0,0,0.2)" }}>
+            <h2 style={{ color: "#1a1510", fontWeight: 900, fontSize: "1.05rem", marginBottom: "0.25rem" }}>Ajustar esta parcela</h2>
+            <p style={{ color: "#9a8060", fontSize: "0.8rem", marginBottom: "1.25rem", lineHeight: 1.5 }}>
+              {parcelaEdit.supplier?.name ? <strong>{parcelaEdit.supplier.name} — </strong> : null}
+              {parcelaEdit.description}
+              {parcelaEdit.installments && parcelaEdit.installments > 1
+                ? ` (parcela ${parcelaEdit.installmentNumber || 1} de ${parcelaEdit.installments})` : ""}
+            </p>
+
+            {parcelaErro && <div data-erro="parcela" style={{ backgroundColor: "#fee8e8", border: "1px solid rgba(192,64,64,0.3)", borderRadius: "0.625rem", padding: "0.7rem 0.9rem", marginBottom: "1rem", color: "#c04040", fontSize: "0.8rem" }}>{parcelaErro}</div>}
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginBottom: "1.25rem" }}>
+              <div>
+                <label style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5a4a2a", display: "block", marginBottom: "0.4rem" }}>Vencimento</label>
+                <input type="date" data-campo="parcela-vencimento" value={parcelaForm.dueDate}
+                  onChange={ev => setParcelaForm(f => ({ ...f, dueDate: ev.target.value }))} style={inp()} />
+              </div>
+              <div>
+                <label style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5a4a2a", display: "block", marginBottom: "0.4rem" }}>Valor (R$)</label>
+                <input type="text" data-campo="parcela-valor" value={parcelaForm.amount}
+                  onChange={ev => setParcelaForm(f => ({ ...f, amount: ev.target.value }))} style={inp()} />
+              </div>
+            </div>
+
+            <p style={{ color: "#9a8060", fontSize: "0.75rem", lineHeight: 1.5, marginBottom: "1.25rem" }}>
+              Só esta parcela muda. As outras da mesma compra ficam como estão.
+            </p>
+
+            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+              <button onClick={() => setParcelaEdit(null)} style={{ backgroundColor: "transparent", border: "1px solid rgba(140,100,20,0.3)", color: "#9a8060", fontWeight: 700, fontSize: "0.85rem", padding: "0.6rem 1.1rem", borderRadius: "0.7rem", cursor: "pointer" }}>Cancelar</button>
+              <button onClick={salvarParcela} disabled={salvandoParcela} data-acao="salvar-parcela" style={{ backgroundColor: "#b8891a", color: "#fff", fontWeight: 800, fontSize: "0.85rem", padding: "0.6rem 1.4rem", borderRadius: "0.7rem", border: "none", cursor: salvandoParcela ? "wait" : "pointer" }}>{salvandoParcela ? "salvando…" : "Salvar"}</button>
+            </div>
           </div>
         </div>
       )}

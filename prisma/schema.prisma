@@ -303,10 +303,17 @@ model Expense {
   installments      Int       @default(1)
   installmentNumber Int       @default(1)
   groupId           String?
+  /// Quando a parcela foi efetivamente paga. Nulo = ainda em aberto.
+  /// Antes disto não havia como marcar uma parcela como quitada: toda linha
+  /// com vencimento contava como "a pagar" para sempre, e a unica saida era
+  /// apagar a linha — o que perdia o historico do gasto.
+  paidAt            DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
   supplier Supplier? @relation(fields: [supplierId], references: [id])
+
+  @@index([paidAt, dueDate])
 }
 
 model Order {
