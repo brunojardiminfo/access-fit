@@ -85,3 +85,28 @@ Chama no direct que a gente te diz o tamanho certo e já separa 💛${presente}
 
 #AccessFit #ModaFitness #FitnessFeminino #PortoAlegre${natal ? " #NatalAccessFit" : ""}`;
 }
+
+/**
+ * A legenda do story do marco: o número do ano e o obrigada.
+ *
+ * O NÚMERO VEM DE FORA, do banco — esta função não inventa nenhum. Se um dia
+ * alguém passar zero, não há marco para comemorar e a função diz isso em vez
+ * de montar um texto sobre "0 pedidos".
+ */
+export function legendaDoMarco(quantidade: number, ano: number): string {
+  if (!Number.isFinite(quantidade) || quantidade <= 0)
+    return "Ainda não há pedidos suficientes no ano para esse story.";
+
+  const plural = quantidade === 1 ? "pedido" : "pedidos";
+  return [
+    `${quantidade} ${plural} em ${ano}. 🤍`,
+    "",
+    "Cada um desses números é uma de vocês: escolhendo, mandando mensagem perguntando do tamanho, mandando foto depois de vestir. A gente abriu esse ano sem saber onde ia dar, e quem respondeu foram vocês.",
+    "",
+    "Obrigada por confiar na gente. De verdade.",
+    "",
+    "Que em breve a gente volte aqui com um número maior ainda. 🚀",
+    "",
+    "#accessfit #moldefitness #portoalegre",
+  ].join("\n");
+}

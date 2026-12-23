@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { desenharStory, desenharEnquete, desenharCapa, desenharBomDia, desenharValePresente, desenharNovidadeVale, desenharFeedPeca, desenharFotoDoPacote, enviarStory } from "@/lib/storyCanvas";
+import { desenharStory, desenharEnquete, desenharCapa, desenharBomDia, desenharValePresente, desenharNovidadeVale, desenharFeedPeca, desenharFotoDoPacote, desenharMarco, enviarStory } from "@/lib/storyCanvas";
 import { whatsDaPeca, whatsDaEnquete } from "@/lib/loja";
-import { legendaDaPeca } from "@/lib/legendas";
+import { legendaDaPeca, legendaDoMarco } from "@/lib/legendas";
 
 type Peca = {
   id: string; nome: string; categoria: string | null; foto: string;
@@ -34,9 +34,10 @@ const BOTAO = {
  * sempre o primeiro que ele vê.
  */
 export default function StoriesClient({
-  pecas, roteiro, dia, semana, postadosHoje, descanso,
+  pecas, roteiro, dia, semana, postadosHoje, descanso, marco,
 }: {
   pecas: Peca[]; roteiro: Passo[];
+  marco: { pedidos: number; ano: number };
   dia: { nome: string; tema: string; categorias: string[] };
   semana: { nome: string; tema: string; hoje: boolean }[];
   postadosHoje: number; descanso: number;
@@ -206,6 +207,30 @@ export default function StoriesClient({
     setOcupado(null);
   };
 
+  /**
+   * O story do marco: quantos pedidos no ano.
+   *
+   * Fica fora do roteiro de propósito. O roteiro é a rotina de todo dia, e
+   * isto acontece uma vez: enfiar no meio dos sete passos faria o dia
+   * seguinte abrir pedindo para postar de novo o mesmo número.
+   */
+  const gerarMarco = async () => {
+    setAviso(""); setOcupado("marco");
+    try {
+      const blob = await desenharMarco({
+        quantidade: marco.pedidos, ano: marco.ano,
+        agradecimento: "obrigada por cada um deles",
+      });
+      const onde = await enviarStory(blob, `marco-${marco.pedidos}-pedidos-${marco.ano}`);
+      setAviso(onde === "compartilhado"
+        ? "Imagem gerada — escolhe o Instagram."
+        : "Imagem baixada. É só postar.");
+    } catch (e) {
+      setAviso(`Não deu para gerar: ${(e as Error).message}`);
+    }
+    setOcupado(null);
+  };
+
   const copiar = async (texto: string, id: string) => {
     try { await navigator.clipboard.writeText(texto); setCopiado(id); setTimeout(() => setCopiado(null), 2000); }
     catch { prompt("Copie o texto:", texto); }
@@ -249,6 +274,36 @@ export default function StoriesClient({
       {aviso && (
         <div style={{ ...CARTAO, padding: "0.8rem 1rem", marginBottom: "1.1rem", backgroundColor: "#fff8e1", borderColor: "rgba(184,137,26,0.4)", color: "#5a4a2a", fontSize: "0.83rem" }}>
           {aviso}
+        </div>
+      )}
+
+      {/* ── o marco do ano: fora do roteiro, porque acontece uma vez ── */}
+      {marco.pedidos > 0 && (
+        <div data-bloco="marco" style={{ ...CARTAO, padding: "1rem 1.1rem", marginBottom: "1.1rem", borderColor: "rgba(184,137,26,0.45)", backgroundColor: "#fffdf6" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <div>
+              <div style={{ color: "#b8891a", fontSize: "0.66rem", fontWeight: 900, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                Extra · marco do ano
+              </div>
+              <div style={{ color: "#1a1510", fontSize: "1.05rem", fontWeight: 900, marginTop: "0.15rem" }}>
+                <span data-valor="marco">{marco.pedidos}</span> pedido{marco.pedidos === 1 ? "" : "s"} em {marco.ano}
+              </div>
+              <div style={{ color: "#9a8060", fontSize: "0.74rem", marginTop: "0.1rem" }}>
+                Contado agora, direto dos pedidos. Cancelado não entra.
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              <button onClick={gerarMarco} disabled={ocupado === "marco"} data-acao="gerar-marco"
+                style={{ ...BOTAO, backgroundColor: "#b8891a", color: "#fff" }}>
+                {ocupado === "marco" ? "montando…" : "Gerar story"}
+              </button>
+              <button onClick={() => copiar(legendaDoMarco(marco.pedidos, marco.ano), "marco")}
+                data-acao="copiar-legenda-marco"
+                style={{ ...BOTAO, backgroundColor: "transparent", border: "1px solid rgba(140,100,20,0.3)", color: "#9a8060" }}>
+                {copiado === "marco" ? "copiada ✓" : "Copiar legenda"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

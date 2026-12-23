@@ -1513,3 +1513,101 @@ export async function desenharNovidadeVale(): Promise<Blob> {
   return await new Promise<Blob>((ok, erro) =>
     canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
 }
+
+/**
+ * O card do marco: quantos pedidos a loja fez no ano, e o obrigada.
+ *
+ * O NÚMERO VEM DO BANCO, nunca digitado. Um story é a loja dizendo um número
+ * em público; errar para cima é vergonhoso e errar para baixo é jogar fora
+ * um resultado que custou um ano. Quem chama esta função passa a contagem
+ * real dos pedidos — e se ela chegar zerada, o card não é desenhado.
+ *
+ * A HIERARQUIA É: o número é o herói, o obrigada é a voz. O número grande em
+ * Inter 900, porque número quer peso e clareza; o agradecimento na serifada
+ * itálica, porque é a loja falando com quem comprou, e não um rótulo.
+ *
+ * O site fica travado em 1620 pelo mesmo motivo do "bom dia": abaixo disso é
+ * onde o Instagram põe a barra de responder, e o endereço some.
+ */
+export async function desenharMarco(
+  { quantidade, ano, agradecimento }: { quantidade: number; ano: number; agradecimento: string },
+): Promise<Blob> {
+  if (!Number.isFinite(quantidade) || quantidade <= 0)
+    throw new Error("sem número de pedidos para mostrar");
+
+  await prepararFontes();
+
+  const canvas = document.createElement("canvas");
+  canvas.width = L; canvas.height = A;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+
+  const { ouro: OURO, claro: CLARO, natal } = paleta();
+  pintarFundo(ctx);
+
+  const logo = await carregar("/logo-story.png").catch(() => null as unknown as HTMLImageElement);
+
+  const halo = ctx.createRadialGradient(L / 2, 900, 60, L / 2, 900, 700);
+  halo.addColorStop(0, "rgba(232,199,102,0.22)");
+  halo.addColorStop(1, "rgba(232,199,102,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 180, L, 1340);
+
+  if (logo) {
+    const d = 170;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(L / 2, 440, d / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logo, (L - d) / 2, 440 - d / 2, d, d);
+    ctx.restore();
+    ctx.strokeStyle = `${OURO}73`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(L / 2, 440, d / 2 + 13, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+
+  // ── o selo de ano, pequeno, acima do número ──
+  ctx.fillStyle = `${OURO}cc`;
+  ctx.font = "700 30px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "14px";
+  ctx.fillText(`EM ${ano}`, L / 2 + 7, 672);
+  ctx.letterSpacing = "0px";
+
+  /*
+   * O NÚMERO: 340px, não 400. A 400 os algarismos subiam tanto que o topo
+   * deles encostava no "EM 2026" logo acima — o selo do ano saía grudado no
+   * número, e a primeira leitura do card virava uma mancha só. 340 abre o ar
+   * entre os dois e ainda sobra margem nas laterais para um número de quatro
+   * algarismos, quando a loja chegar lá.
+   */
+  ctx.fillStyle = CLARO;
+  escreverCabendo(ctx, String(quantidade), L / 2, 1030, L - 260, 340);
+
+  ctx.fillStyle = `${OURO}e6`;
+  ctx.font = "800 48px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "18px";
+  ctx.fillText(quantidade === 1 ? "PEDIDO" : "PEDIDOS", L / 2 + 9, 1126);
+  ctx.letterSpacing = "0px";
+
+  fioComLosango(ctx, 1224, 420, `${OURO}80`);
+
+  // ── o obrigada, na voz da loja ──
+  ctx.font = 'italic 400 56px "Playfair Display", Georgia, serif';
+  ctx.fillStyle = `${CLARO}e8`;
+  const linhas = quebrarEquilibrado(ctx, agradecimento, L - 250);
+  const yFrase = 1348;
+  linhas.forEach((linha, i) => ctx.fillText(linha, L / 2, yFrase + i * 76));
+
+  ctx.fillStyle = `${OURO}99`;
+  ctx.font = "700 26px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "10px";
+  ctx.fillText("ACCESSFIT.COM.BR", L / 2 + 5,
+               Math.min(yFrase + linhas.length * 76 + 86, 1620));
+  ctx.letterSpacing = "0px";
+
+  ctx.textAlign = "left";
+  if (natal) enfeitarNatal(ctx);
+
+  return await new Promise<Blob>((ok, erro) =>
+    canvas.toBlob(b => (b ? ok(b) : erro(new Error("não deu para gerar a imagem"))), "image/jpeg", 0.92));
+}

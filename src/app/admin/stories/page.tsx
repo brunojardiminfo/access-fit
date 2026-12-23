@@ -23,7 +23,7 @@ export default async function StoriesPage() {
   const agora = new Date();
   const dia = diaDaAgenda(agora);
 
-  const [pecas, postados, vendidas] = await Promise.all([
+  const [pecas, postados, vendidas, pedidosNoAno] = await Promise.all([
     prisma.product.findMany({
       where: { active: true, stock: { gt: 0 }, NOT: { slug: "venda-manual" } },
       select: {
@@ -43,6 +43,24 @@ export default async function StoriesPage() {
       by: ["productId"],
       _sum: { quantity: true },
       where: { order: { status: { not: "cancelled" }, createdAt: { gt: new Date(agora.getTime() - 7 * 86400000) } } },
+    }),
+    /*
+     * QUANTOS PEDIDOS NO ANO — contado aqui, nunca digitado.
+     *
+     * É um número que vai para um story público. Digitado à mão, ele erra
+     * de duas formas: para cima, e a loja fica falsa; para baixo, e joga
+     * fora resultado que custou um ano. Cancelado não conta, porque pedido
+     * cancelado não é venda.
+     *
+     * O ano começa em 1º de janeiro no horário de Brasília, não em UTC:
+     * três horas de diferença jogariam os pedidos das últimas noites de
+     * dezembro para o ano errado.
+     */
+    prisma.order.count({
+      where: {
+        status: { not: "cancelled" },
+        createdAt: { gte: new Date(Date.UTC(new Date(agora.getTime() - 3 * 3600000).getUTCFullYear(), 0, 1, 3, 0, 0)) },
+      },
     }),
   ]);
 
@@ -91,6 +109,7 @@ export default async function StoriesPage() {
   return (
     <StoriesClient
       pecas={paraTela}
+      marco={{ pedidos: pedidosNoAno, ano: new Date(agora.getTime() - 3 * 3600000).getUTCFullYear() }}
       dia={{ nome: dia.nome, tema: dia.tema, categorias: dia.categorias }}
       semana={AGENDA.map(d => ({
         nome: d.nome.slice(0, 3), tema: d.categorias.join(" + ") || d.tema,
