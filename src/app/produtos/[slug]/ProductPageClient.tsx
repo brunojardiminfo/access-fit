@@ -109,6 +109,9 @@ export default function ProductPageClient() {
 
   const corDisponivel = (cor: string) => totalDaCor(estoque, cor) > 0;
 
+  /** O que de fato vai para a tela — e o que o rótulo deve contar. */
+  const coresVisiveis = cores.filter(c => !precisaEscolherCor || corDisponivel(c.nome));
+
   // Sem estoque lançado, tudo disponível (comportamento antigo). Com cor
   // escolhida, o tamanho é julgado dentro daquela cor.
   const isSizeAvailable = (size: string) => {
@@ -322,27 +325,36 @@ export default function ProductPageClient() {
             )}
 
             {/* Cores */}
-            {cores.length > 0 && (
+            {coresVisiveis.length > 0 && (
               <div style={{ marginTop: "1.75rem" }}>
                 <p style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-sub)", marginBottom: "0.625rem", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                   {precisaEscolherCor
                     ? <>Cor: <span style={{ color: "var(--gold)" }}>{corAtual || "escolha"}</span></>
-                    : cores.length === 1 ? "Cor" : `Cores disponíveis (${cores.length})`}
+                    : coresVisiveis.length === 1 ? "Cor" : `Cores disponíveis (${coresVisiveis.length})`}
                 </p>
                 <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-                  {cores.map(c => {
-                    const disponivel = !precisaEscolherCor || corDisponivel(c.nome);
+                  {/*
+                    COR ESGOTADA NÃO APARECE — nem apagada, nem riscada.
+                    Antes, uma cor sem peça ficava na lista com 45% de opacidade
+                    e um risco em cima. A intenção era "mostrar que existe"; o
+                    efeito é o contrário do que a loja quer: a cliente ainda lê
+                    a cor, entende que a peça vem naquele tom e só descobre que
+                    não vem depois de tentar. Quem decide isso é
+                    `coresParaVitrine`, que já corta as esgotadas antes de
+                    chegar aqui; este filtro é a segunda tranca, para nenhuma
+                    cor sem peça conseguir ser desenhada por outro caminho.
+                  */}
+                  {cores.filter(c => !precisaEscolherCor || corDisponivel(c.nome)).map(c => {
                     const escolhida = corAtual === c.nome;
                     return (
                       <button key={c.nome} type="button"
                         onClick={() => {
-                          if (!precisaEscolherCor || !disponivel) return;
+                          if (!precisaEscolherCor) return;
                           setSelectedColor(c.nome);
                           // Tamanho escolhido antes pode nao existir nesta cor
                           if (selectedSize && quantidadeDe(estoque, c.nome, selectedSize) <= 0) setSelectedSize("");
                         }}
-                        disabled={precisaEscolherCor && !disponivel}
-                        style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.35rem 0.7rem 0.35rem 0.4rem", borderRadius: "999px", border: `2px solid ${escolhida ? "var(--gold)" : "var(--border)"}`, backgroundColor: escolhida ? "var(--bg-soft)" : "var(--bg-card)", cursor: !precisaEscolherCor ? "default" : disponivel ? "pointer" : "not-allowed", opacity: disponivel ? 1 : 0.45, textDecoration: disponivel ? "none" : "line-through" }}>
+                        style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.35rem 0.7rem 0.35rem 0.4rem", borderRadius: "999px", border: `2px solid ${escolhida ? "var(--gold)" : "var(--border)"}`, backgroundColor: escolhida ? "var(--bg-soft)" : "var(--bg-card)", cursor: precisaEscolherCor ? "pointer" : "default" }}>
                         <span aria-hidden style={{ width: 16, height: 16, borderRadius: "50%", backgroundColor: c.fundo, border: `1px solid ${c.borda}`, display: "block", flexShrink: 0 }} />
                         {/* Cor sólida e texto cheio na pílula escolhida, de propósito.
                             Um fundo translúcido não tem cor própria: ele vira a
