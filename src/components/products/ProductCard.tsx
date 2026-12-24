@@ -125,7 +125,15 @@ export default function ProductCard({ product, indice = 0 }: { product: Product;
             </div>
           )}
 
-          {cores.length > 0 && (
+          {/*
+            A LISTA DE NOMES SEGUE AS BOLINHAS. As bolinhas já sumiam quando a
+            peça esgotava; esta linha não, e o cartão ficava anunciando
+            "3 cores: Preto, Rosa, Verde" embaixo de uma foto com o selo
+            "Esgotado". Ler as duas coisas juntas é entender que a peça existe
+            naquelas cores e está só faltando — o que é justamente o que não se
+            quer prometer.
+          */}
+          {cores.length > 0 && !outOfStock && (
             <p style={{ fontSize: "0.58rem", color: "var(--text-muted)", fontWeight: 600, marginBottom: "0.5rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {cores.length === 1 ? cores[0].nome : `${cores.length} cores: ${cores.map(c => c.nome).join(", ")}`}
             </p>
