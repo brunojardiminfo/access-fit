@@ -148,7 +148,7 @@ checa('e continua espaçando de mês em mês',
       vencCartao === '2027-01-10 2027-02-10 2027-03-10', vencCartao);
 
 // ── a tela mostra a conta antes de salvar ──
-await pg.goto(`${B}/admin/financeiro/completo`, { waitUntil: 'networkidle' });
+await pg.goto(`${B}/admin/financeiro`, { waitUntil: 'networkidle' });
 await pg.waitForTimeout(1500);
 // a tela abre na aba do caixa; o lançamento mora em "lançamentos"
 await pg.locator('[data-aba="lancamentos"]').click();

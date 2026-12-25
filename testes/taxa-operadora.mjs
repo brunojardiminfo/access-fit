@@ -117,7 +117,8 @@ try {
   // ── e a taxa aparece como saída no mês ──
   await pg.goto(`${B}/admin/financeiro`, { waitUntil: 'networkidle' });
   await pg.waitForTimeout(1500);
-  await pg.locator('text=Saídas').first().click().catch(() => {});
+  // a aba "Saídas" virou "Lançamentos" quando as telas financeiras viraram uma só
+  await pg.locator('[data-aba="lancamentos"]').first().click().catch(() => {});
   await pg.waitForTimeout(1500);
   const saidas = await pg.locator('body').innerText();
   checa('a taxa aparece na lista de saídas', /Taxa operadora/i.test(saidas),

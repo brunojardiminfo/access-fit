@@ -56,7 +56,6 @@ const ALL_LINKS = [
   { href: "/admin/marketing",   label: "Marketing",    emoji: "📣", grupo: "Crescer" },
 
   { href: "/admin/gestao",      label: "Gestão",       emoji: "⚙️",  grupo: "Sistema" },
-  { href: "/admin/financeiro/completo", label: "Painel completo", emoji: "📊", grupo: "Sistema" },
 ];
 
 const GRUPOS = ["Catálogo", "Clientes", "Crescer", "Sistema"];
