@@ -419,6 +419,65 @@ const textoPainel = await pg.locator('[data-painel="a-pagar"]').innerText().catc
 checa('a parcela já paga não entra na conta da tela inicial',
       !/250,45/.test(textoPainel), textoPainel.replace(/\n/g, ' · ').slice(0, 120));
 
+/*
+ * ACRESCENTAR E APAGAR UMA PARCELA, sem destruir a compra.
+ *
+ * Ele lançou uma compra com entrada + 3, mas no aplicativo do fornecedor a
+ * entrada já é a primeira das quatro: faltava uma linha para o lançamento
+ * fechar com o extrato. A única saída era apagar a compra e relançar,
+ * perdendo as parcelas já marcadas como pagas.
+ *
+ * E O PERIGO DO BOTÃO DE APAGAR: o DELETE de /api/admin/despesas/[id] apaga
+ * o GRUPO INTEIRO. Ligado a um botão que diz "apagar esta parcela", sumiria
+ * a compra toda com um clique. Por isso existe rota separada — e por isso
+ * este teste conta as irmãs depois de apagar uma.
+ */
+const grupoF = () => sql(`select string_agg(to_char("dueDate",'YYYY-MM-DD') || '=' || amount, ' ' order by "installmentNumber")
+                          from "Expense" where description like '${MARCA} F%'`);
+const quantasF = () => Number(sql(`select count(*) from "Expense" where description like '${MARCA} F%'`));
+
+const antesDeAcrescentar = quantasF();
+/*
+ * O groupId ORIGINAL, guardado antes. Comparar só "todas têm o mesmo grupo"
+ * não serve: ao criar a linha nova o código também carimba as irmãs com o
+ * grupo dela, então essa conta dá 1 mesmo quando a compra inteira foi
+ * movida para um grupo novo — foi exatamente o que passou no controle.
+ */
+const grupoOriginal = sql(`select "groupId" from "Expense" where description like '${MARCA} F%' limit 1`);
+const rNova = await pg.evaluate(async (id) => {
+  const r = await fetch(`/api/admin/despesas/${id}/parcela`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dueDate: '2027-02-03', amount: 111.11 }),
+  });
+  return r.status;
+}, alvo);
+checa('a rota aceita acrescentar uma parcela', rNova === 201, `HTTP ${rNova}`);
+checa('a compra ganhou uma linha', quantasF() === antesDeAcrescentar + 1,
+      `${quantasF()} (eram ${antesDeAcrescentar})`);
+checa('a parcela nova tem a data e o valor pedidos',
+      /2027-02-03=111.11/.test(grupoF() || ''), grupoF());
+checa('e entrou na MESMA compra, não numa nova',
+      sql(`select "groupId" from "Expense" where description like '${MARCA} F%'
+           order by "installmentNumber" desc limit 1`) === grupoOriginal,
+      `grupo ${sql(`select "groupId" from "Expense" where description like '${MARCA} F%' order by "installmentNumber" desc limit 1`)} · original ${grupoOriginal}`);
+checa('e as irmãs não foram movidas de compra',
+      Number(sql(`select count(*) from "Expense" where description like '${MARCA} F%' and "groupId" = '${grupoOriginal}'`)) === quantasF(),
+      `${sql(`select count(*) from "Expense" where description like '${MARCA} F%' and "groupId" = '${grupoOriginal}'`)} de ${quantasF()}`);
+checa('o total de parcelas de todas as linhas subiu junto',
+      Number(sql(`select count(distinct installments) from "Expense"
+                  where description like '${MARCA} F%' and "installmentNumber" > 0`)) === 1,
+      sql(`select string_agg(distinct installments::text, ' / ') from "Expense" where description like '${MARCA} F%'`));
+
+// apagar UMA não pode levar a compra junto
+const novaId = sql(`select id from "Expense" where description like '${MARCA} F%' order by "installmentNumber" desc limit 1`);
+const rDel = await pg.evaluate(async (id) => {
+  const r = await fetch(`/api/admin/despesas/${id}/parcela`, { method: 'DELETE' });
+  return r.status;
+}, novaId);
+checa('a rota aceita apagar uma parcela', rDel === 200, `HTTP ${rDel}`);
+checa('apagar UMA parcela não apaga a compra', quantasF() === antesDeAcrescentar,
+      `${quantasF()} (esperado ${antesDeAcrescentar})`);
+
 checa('sem quebra de JavaScript', quebras.length === 0, quebras[0] || '');
 
 sql(`delete from "Expense" where description like '${MARCA}%'`);
