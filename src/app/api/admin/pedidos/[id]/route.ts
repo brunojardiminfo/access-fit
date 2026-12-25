@@ -7,6 +7,7 @@ import { restoreProductStock, ajustarEstoquePorStatus, consomeEstoque, decrement
 import { montarItemDoPedido, ehVendaAvulsa } from "@/lib/itensDoPedido";
 import { recalcOrderTotals } from "@/lib/orderTotals";
 import { entradaAgora } from "@/lib/financeiro";
+import { sincronizarTaxaDaOperadora } from "@/lib/taxaOperadora";
 
 const STATUS_NOTIFICATION: Record<string, { title: string; body: string }> = {
   confirmed: { title: "Pedido confirmado ✅", body: "Já estamos preparando tudo para você." },
@@ -62,6 +63,18 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         data: { orderId: id, amount: delta, paymentMethod: forma, receivedAt: entradaAgora(forma) },
       });
     }
+  }
+
+  /*
+   * A TAXA DA OPERADORA, no mesmo caminho que marca o pagamento.
+   *
+   * Antes isto era uma segunda chamada feita pela tela de pedidos, com o erro
+   * engolido: falhando, o pedido ficava pago e a taxa sumia, inflando o lucro
+   * sem deixar rastro. E só aquela tela fazia — pelo Caderno ou pela API a
+   * taxa nunca era lançada.
+   */
+  if (body.amountPaid !== undefined || body.paymentStatus !== undefined || body.paymentMethod !== undefined) {
+    await sincronizarTaxaDaOperadora(id);
   }
 
   // Registra a mudança de status na jornada do pedido

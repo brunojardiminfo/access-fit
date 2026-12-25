@@ -9,6 +9,9 @@ const CATEGORIES = [
   { value: "embalagem", label: "📦 Embalagem" },
   { value: "frete", label: "🚚 Frete" },
   { value: "cartao", label: "💳 Cartão / Taxa" },
+  // lançada sozinha pelo sistema a cada venda no link ou no cartão; fica na
+  // lista para ele poder corrigir ou lançar uma à mão quando precisar
+  { value: "taxa_operadora", label: "💳 Taxa da operadora" },
   { value: "outros", label: "📋 Outros" },
 ];
 
