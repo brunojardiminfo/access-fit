@@ -24,11 +24,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function FinanceiroPage({
   searchParams,
-}: { searchParams: Promise<{ mes?: string }> }) {
+}: { searchParams: Promise<{ mes?: string; aba?: string }> }) {
   const session = await auth();
   if (!session || (session.user as { role?: string })?.role !== "admin") redirect("/");
 
-  const { mes: pedido } = await searchParams;
+  const { mes: pedido, aba } = await searchParams;
   const agora = new Date();
   const { ano, mes } = pedido && /^\d{4}-\d{2}$/.test(pedido)
     ? lerMes(pedido)
@@ -86,6 +86,8 @@ export default async function FinanceiroPage({
 
   return (
     <FinanceiroClient
+      abaInicial={["vendas","saidas","lancamentos","cartao","fluxo","caixa"].includes(aba || "")
+        ? (aba as "vendas") : undefined}
       mesAtual={`${ano}-${String(mes + 1).padStart(2, "0")}`}
       nomeMes={nomeDoMes(ano, mes)}
       mesFuturo={mesFuturo}

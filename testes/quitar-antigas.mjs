@@ -83,7 +83,7 @@ try {
   checa('a prévia enxerga as três que vencem até o corte', minhasNaPrevia === 3, `${minhasNaPrevia}`);
 
   // ── a tela mostra a prévia antes do botão ──
-  await pg.goto(`${B}/admin/financeiro/completo`, { waitUntil: 'networkidle' });
+  await pg.goto(`${B}/admin/financeiro`, { waitUntil: 'networkidle' });
   await pg.waitForTimeout(1500);
   await pg.locator('[data-aba="cartao"]').click();
   await pg.waitForTimeout(1800);

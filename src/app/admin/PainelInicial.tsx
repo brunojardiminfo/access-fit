@@ -102,7 +102,7 @@ export default function PainelInicial({ d }: { d: DadosDoPainel }) {
                 )}
               </div>
             </div>
-            <Link href="/admin/financeiro/completo" style={{ color: "#6a30b8", fontSize: "0.78rem", fontWeight: 700, textDecoration: "underline" }}>
+            <Link href="/admin/financeiro?aba=cartao" style={{ color: "#6a30b8", fontSize: "0.78rem", fontWeight: 700, textDecoration: "underline" }}>
               ver tudo →
             </Link>
           </div>
@@ -117,7 +117,7 @@ export default function PainelInicial({ d }: { d: DadosDoPainel }) {
               </div>
             ))}
             {d.aPagar.quantas > d.aPagar.parcelas.length && (
-              <Link href="/admin/financeiro/completo" style={{ color: "#6a30b8", fontSize: "0.78rem", fontWeight: 700, textDecoration: "underline", marginTop: "0.2rem" }}>
+              <Link href="/admin/financeiro?aba=cartao" style={{ color: "#6a30b8", fontSize: "0.78rem", fontWeight: 700, textDecoration: "underline", marginTop: "0.2rem" }}>
                 e mais {d.aPagar.quantas - d.aPagar.parcelas.length} →
               </Link>
             )}
@@ -284,7 +284,7 @@ export default function PainelInicial({ d }: { d: DadosDoPainel }) {
         {[
           { href: "/admin/pedidos/novo", rotulo: "+ Nova venda", destaque: true },
           { href: "/admin/stories", rotulo: "📱 Stories de hoje" },
-          { href: "/admin/financeiro/completo", rotulo: "💳 Financeiro" },
+          { href: "/admin/financeiro", rotulo: "💳 Financeiro" },
           { href: "/admin/liquida", rotulo: "💸 Liquidação" },
           { href: "/admin/vale-presente", rotulo: "🎁 Vale-presente" },
           { href: "/admin/sale", rotulo: "🔥 SALE" },

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatCurrency } from "@/lib/utils";
-import DespesasClient from "./DespesasClient";
+import PainelCompleto from "./PainelCompleto";
 
 type Resumo = {
   vendido: number; pedidos: number; ticket: number;
@@ -11,6 +11,8 @@ type Resumo = {
   naoEntrou: { forma: string; rotulo: string; valor: number }[];
   saiu: number; aReceber: number; emAberto: number; atrasados: number;
 };
+type Aba = "vendas" | "saidas" | "lancamentos" | "cartao" | "fluxo" | "caixa";
+
 type Venda = { id: string; cliente: string; valor: number; data: string; forma: string; pago: boolean; emAberto: number };
 type Recebimento = { id: string; cliente: string; valor: number; data: string; forma: string; dinheiro: boolean };
 type Despesa = { id: string; descricao: string; valor: number; data: string; categoria: string; forma: string; vencimento: string | null; parcela: string | null };
@@ -19,14 +21,25 @@ const CARTAO = { backgroundColor: "#fff", border: "1px solid rgba(140,100,20,0.1
 const dia = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
 export default function FinanceiroClient({
-  mesAtual, nomeMes, mesFuturo, meses, resumo, vendas, recebimentos, despesas,
+  mesAtual, nomeMes, mesFuturo, meses, resumo, vendas, recebimentos, despesas, abaInicial,
 }: {
   mesAtual: string; nomeMes: string; mesFuturo?: boolean;
   meses: { valor: string; rotulo: string }[];
   resumo: Resumo; vendas: Venda[]; recebimentos: Recebimento[]; despesas: Despesa[];
+  abaInicial?: Aba;
 }) {
   const router = useRouter();
-  const [aba, setAba] = useState<"vendas" | "saidas" | "cartao">("vendas");
+  /*
+   * UMA BARRA DE ABAS, UMA TELA.
+   *
+   * Eram duas telas chamadas "Financeiro" com abas que se repetiam, mais
+   * Caixa e Relatórios por fora mostrando os mesmos números com outro
+   * recorte de data. Para saber quanto sobrou no mês havia três lugares, e
+   * três lugares respondendo a mesma pergunta é como se descobre que eles
+   * discordam. Agora é uma porta só: as abas pesadas vêm do PainelCompleto,
+   * embutido sem o cabeçalho e sem a barra dele.
+   */
+  const [aba, setAba] = useState<Aba>(abaInicial ?? "vendas");
 
   /*
    * Pago é quem tem `paymentStatus = "paid"`, não quem tem saldo zero. São
@@ -137,8 +150,9 @@ export default function FinanceiroClient({
 
       {/* ── Três abas, e só três ── */}
       <div style={{ display: "flex", gap: "0.25rem", marginBottom: "1.1rem", borderBottom: "2px solid rgba(140,100,20,0.12)" }}>
-        {([["vendas", "📈 Vendas"], ["saidas", "📉 Saídas"], ["cartao", "💳 Cartão"]] as const).map(([k, r]) => (
-          <button key={k} onClick={() => setAba(k)}
+        {([["vendas", "📈 Vendas"], ["lancamentos", "📋 Lançamentos"], ["cartao", "💳 A pagar"],
+           ["fluxo", "📊 Fluxo de caixa"], ["caixa", "💰 Patrimônio"]] as const).map(([k, r]) => (
+          <button key={k} data-aba={k} onClick={() => setAba(k)}
             style={{ padding: "0.6rem 1rem", border: "none", background: "none", cursor: "pointer", fontSize: "0.85rem", fontWeight: 800,
                      color: aba === k ? "#b8891a" : "#9a8060",
                      borderBottom: aba === k ? "2px solid #b8891a" : "2px solid transparent", marginBottom: -2 }}>
@@ -227,19 +241,18 @@ export default function FinanceiroClient({
         </div>
       )}
 
-      {aba === "saidas" && <DespesasClient />}
+      {aba === "lancamentos" && <PainelCompleto apenas="lancamentos" />}
+      {aba === "cartao" && <PainelCompleto apenas="cartao" />}
+      {aba === "fluxo" && <PainelCompleto apenas="fluxo" />}
+      {aba === "caixa" && <PainelCompleto apenas="caixa" />}
 
-      {aba === "cartao" && (
-        <Lista titulo={`Faturas e parcelas no cartão (${cartao.length})`}
-          vazio="Nada lançado no cartão neste mês."
-          nota="Cada linha aparece no mês em que é cobrada, não no da compra.">
-          {cartao.map(d => (
-            <Linha key={d.id} esquerda={d.descricao}
-              meio={`${d.vencimento ? `vence ${dia(d.vencimento)}` : dia(d.data)}${d.parcela ? ` · parcela ${d.parcela}` : ""}`}
-              direita={formatCurrency(d.valor)} />
-          ))}
-        </Lista>
-      )}
+      {/*
+        A lista simples de faturas que vivia aqui saiu. Ela mostrava as
+        mesmas parcelas do "A pagar" do painel, mas sem o editor de parcela,
+        sem o botão de marcar paga e sem o filtro por fornecedor — era a
+        versão pior da mesma coisa, e ter as duas é o que fazia a tela
+        parecer bagunçada.
+      */}
     </div>
   );
 }
