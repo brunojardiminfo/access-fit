@@ -1,3 +1,4 @@
+import { SO_VENDA } from "@/lib/financeiro";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -41,12 +42,12 @@ export default async function AdminPage() {
     resumoDoMes(mes === 0 ? ano - 1 : ano, mes === 0 ? 11 : mes - 1),
     ultimosMeses(6, agora),
     prisma.order.findMany({
-      where: { status: { not: "cancelled" }, createdAt: { gte: inicioDoDia } },
+      where: { ...SO_VENDA, createdAt: { gte: inicioDoDia } },
       select: { total: true },
     }),
     prisma.order.findMany({
       where: {
-        status: { not: "cancelled" }, paymentStatus: { not: "paid" },
+        ...SO_VENDA, paymentStatus: { not: "paid" },
         dueDate: { lt: agora },
       },
       select: { id: true, total: true, amountPaid: true, dueDate: true, user: { select: { name: true, email: true } } },

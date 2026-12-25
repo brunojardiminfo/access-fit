@@ -141,3 +141,35 @@ export function eDinheiroNaConta(metodo: string): boolean {
 function arredonda(v: number) {
   return Math.round(v * 100) / 100;
 }
+
+/**
+ * Os status que NÃO são venda.
+ *
+ * `cancelled` é óbvio. `try-on` é a Home Try-On: a peça saiu para a cliente
+ * experimentar em casa e volta se ela não quiser. Enquanto está assim, não há
+ * venda — há uma peça emprestada. Contar como venda infla o mês e, pior,
+ * infla o "em aberto", porque a cliente não deve nada: ela está provando.
+ *
+ * O CRM já pensava assim (`notIn: ["cancelled", "try-on"]` em tarefas.ts) e o
+ * financeiro não, então as duas telas discordavam sobre o que é uma venda.
+ * Esta constante existe para não haver duas respostas.
+ */
+export const NAO_E_VENDA = ["cancelled", "try-on"];
+
+/** O filtro de pedido que conta como venda, para usar no `where` do Prisma. */
+export const SO_VENDA = { status: { notIn: NAO_E_VENDA } };
+
+/**
+ * O que ainda falta receber de um pedido.
+ *
+ * O PEDIDO QUITADO DEVE ZERO, mesmo quando `amountPaid` é menor que o total.
+ * Acontece toda vez que a venda sai no link: a operadora fica com a taxa, a
+ * cliente pagou tudo e o pedido é marcado como `paid` com o líquido no
+ * `amountPaid`. A conta crua `total - amountPaid` transformava a taxa da
+ * operadora numa dívida da cliente — era isso que fazia um pedido de R$ 159,80
+ * já pago aparecer com "R$ 9,80 em aberto" na lista do mês.
+ */
+export function saldoEmAberto(pedido: { total: number; amountPaid: number; paymentStatus: string }): number {
+  if (pedido.paymentStatus === "paid") return 0;
+  return Math.max(0, Math.round((pedido.total - pedido.amountPaid) * 100) / 100);
+}

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { inicioDoMes, fimDoMes, somarEntradas, quandoEntra } from "@/lib/financeiro";
+import { inicioDoMes, fimDoMes, somarEntradas, quandoEntra, SO_VENDA } from "@/lib/financeiro";
 import { MOVIMENTA_CAIXA } from "@/lib/credito";
 
 /**
@@ -29,19 +29,19 @@ export async function resumoDoMes(ano: number, mes: number): Promise<ResumoDoMes
 
   const [vendas, entradas, despesas, aberto] = await Promise.all([
     prisma.order.findMany({
-      where: { status: { not: "cancelled" }, createdAt: { gte: de, lt: ate } },
+      where: { ...SO_VENDA, createdAt: { gte: de, lt: ate } },
       select: { total: true },
     }),
     prisma.payment.findMany({
       where: {
         receivedAt: { gte: de, lt: ate },
-        order: { status: { not: "cancelled" } },
+        order: SO_VENDA,
       },
       select: { amount: true, paymentMethod: true },
     }),
     prisma.expense.aggregate({ _sum: { amount: true }, where: { date: { gte: de, lt: ate } } }),
     prisma.order.findMany({
-      where: { status: { not: "cancelled" }, paymentStatus: { not: "paid" } },
+      where: { ...SO_VENDA, paymentStatus: { not: "paid" } },
       select: { total: true, amountPaid: true, dueDate: true },
     }),
   ]);
@@ -55,7 +55,7 @@ export async function resumoDoMes(ano: number, mes: number): Promise<ResumoDoMes
    */
   const futuros = await prisma.payment.aggregate({
     _sum: { amount: true },
-    where: { receivedAt: { gt: agora }, order: { status: { not: "cancelled" } }, ...MOVIMENTA_CAIXA },
+    where: { receivedAt: { gt: agora }, order: SO_VENDA, ...MOVIMENTA_CAIXA },
   });
 
   const saldoAberto = aberto.map(o => Math.max(0, o.total - o.amountPaid));
