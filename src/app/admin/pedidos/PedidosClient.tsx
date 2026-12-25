@@ -286,22 +286,12 @@ export default function PedidosClient({ orders, customers = [] }: { orders: Orde
       }),
     });
 
-    // Registra a taxa como despesa uma vez so: salvar de novo o mesmo valor
-    // nao pode gerar outro lancamento
-    if (ehTaxaLink && Math.abs(order.amountPaid - amountPaid) > 0.001) {
-      const taxAmount = order.total - amountPaid;
-      await fetch("/api/admin/despesas", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date: new Date().toISOString(),
-          description: `Taxa operadora - Pedido #${order.id.slice(-8).toUpperCase()}`,
-          amount: taxAmount,
-          category: "taxa_operadora",
-          paymentMethod: "link",
-          notes: `Valor total: R$ ${order.total}, Recebido: R$ ${amountPaid}`,
-        }),
-      }).catch(() => {});
-    }
+    /*
+     * A despesa da taxa NÃO é criada aqui. Quem lança é o servidor, no mesmo
+     * caminho que grava o pagamento (src/lib/taxaOperadora.ts). Aqui era uma
+     * segunda chamada com o erro engolido: falhando, o pedido ficava pago e a
+     * taxa sumia, inflando o lucro sem deixar rastro.
+     */
     if (res.ok) {
       const updated = await res.json();
       setLocalOrders(prev => prev.map(o => o.id === orderId ? { ...o, ...updated } : o));
