@@ -312,6 +312,39 @@ export default function FinanceiroPage() {
     setParcelaErro("");
   };
 
+  /*
+   * Acrescentar uma parcela que faltou. Ele lançou uma compra com entrada +
+   * 3, mas no aplicativo do fornecedor a entrada já é a primeira das quatro:
+   * faltava uma linha para fechar com o extrato. Sem isto, a saída seria
+   * apagar a compra e relançar — perdendo as parcelas já marcadas como pagas.
+   */
+  const adicionarParcela = async () => {
+    if (!parcelaEdit) return;
+    const valor = parseFloat(parcelaForm.amount.replace(/\./g, "").replace(",", "."));
+    if (!isFinite(valor) || valor <= 0) { setParcelaErro("Informe o valor da parcela nova."); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(parcelaForm.dueDate)) { setParcelaErro("Informe a data da parcela nova."); return; }
+    setSalvandoParcela(true); setParcelaErro("");
+    const r = await fetch(`/api/admin/despesas/${parcelaEdit.id}/parcela`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dueDate: parcelaForm.dueDate, amount: valor }),
+    });
+    setSalvandoParcela(false);
+    if (!r.ok) { setParcelaErro((await r.json().catch(() => ({}))).error || "Não consegui acrescentar."); return; }
+    setParcelaEdit(null);
+    loadCardExpenses();
+  };
+
+  const excluirParcela = async () => {
+    if (!parcelaEdit) return;
+    if (!confirm("Apagar só esta parcela? As outras da mesma compra continuam.")) return;
+    setSalvandoParcela(true); setParcelaErro("");
+    const r = await fetch(`/api/admin/despesas/${parcelaEdit.id}/parcela`, { method: "DELETE" });
+    setSalvandoParcela(false);
+    if (!r.ok) { setParcelaErro((await r.json().catch(() => ({}))).error || "Não consegui apagar."); return; }
+    setParcelaEdit(null);
+    loadCardExpenses();
+  };
+
   const salvarParcela = async () => {
     if (!parcelaEdit) return;
     const valor = parseFloat(parcelaForm.amount.replace(/\./g, "").replace(",", "."));
@@ -1086,14 +1119,34 @@ export default function FinanceiroPage() {
               </div>
             </div>
 
-            <p style={{ color: "#9a8060", fontSize: "0.75rem", lineHeight: 1.5, marginBottom: "1.25rem" }}>
+            <p style={{ color: "#9a8060", fontSize: "0.75rem", lineHeight: 1.5, marginBottom: "1rem" }}>
               Só esta parcela muda. As outras da mesma compra ficam como estão.
             </p>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end", marginBottom: "0.9rem" }}>
               <button onClick={() => setParcelaEdit(null)} style={{ backgroundColor: "transparent", border: "1px solid rgba(140,100,20,0.3)", color: "#9a8060", fontWeight: 700, fontSize: "0.85rem", padding: "0.6rem 1.1rem", borderRadius: "0.7rem", cursor: "pointer" }}>Cancelar</button>
               <button onClick={salvarParcela} disabled={salvandoParcela} data-acao="salvar-parcela" style={{ backgroundColor: "#b8891a", color: "#fff", fontWeight: 800, fontSize: "0.85rem", padding: "0.6rem 1.4rem", borderRadius: "0.7rem", border: "none", cursor: salvandoParcela ? "wait" : "pointer" }}>{salvandoParcela ? "salvando…" : "Salvar"}</button>
             </div>
+
+            {/*
+              FALTOU UMA PARCELA, OU SOBROU. Acontece quando o parcelamento
+              lançado não bate com o do fornecedor — a entrada que já conta
+              como primeira, por exemplo. Antes a saída era apagar a compra e
+              relançar, perdendo o que já estava marcado como pago.
+            */}
+            <div style={{ borderTop: "1px solid rgba(140,100,20,0.15)", paddingTop: "0.9rem", display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
+              <button onClick={adicionarParcela} disabled={salvandoParcela} data-acao="adicionar-parcela"
+                style={{ backgroundColor: "#f0e8ff", border: "1px solid rgba(106,48,184,0.3)", color: "#6a30b8", fontWeight: 800, fontSize: "0.8rem", padding: "0.5rem 1rem", borderRadius: "0.6rem", cursor: "pointer" }}>
+                + Acrescentar parcela nesta compra
+              </button>
+              <button onClick={excluirParcela} disabled={salvandoParcela} data-acao="excluir-parcela"
+                style={{ backgroundColor: "transparent", border: "1px solid rgba(192,64,64,0.3)", color: "#c04040", fontWeight: 700, fontSize: "0.8rem", padding: "0.5rem 0.9rem", borderRadius: "0.6rem", cursor: "pointer" }}>
+                Apagar esta parcela
+              </button>
+            </div>
+            <p style={{ color: "#9a8060", fontSize: "0.72rem", lineHeight: 1.5, marginTop: "0.6rem" }}>
+              A parcela nova entra com a data e o valor escritos acima, na mesma compra.
+            </p>
           </div>
         </div>
       )}
