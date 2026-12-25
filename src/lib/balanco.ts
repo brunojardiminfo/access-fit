@@ -1,3 +1,4 @@
+import { SO_VENDA } from "@/lib/financeiro";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -56,7 +57,7 @@ export async function balancoDoAno(ano: number): Promise<Balanco> {
 
   const [pedidos, pagamentos, despesas, primeiro] = await Promise.all([
     prisma.order.findMany({
-      where: { createdAt: { gte: inicio, lte: fim }, status: { not: "cancelled" } },
+      where: { createdAt: { gte: inicio, lte: fim }, ...SO_VENDA },
       select: {
         id: true, total: true, createdAt: true, userId: true,
         items: { select: { quantity: true, price: true, product: { select: { name: true, costPrice: true } } } },
@@ -70,7 +71,7 @@ export async function balancoDoAno(ano: number): Promise<Balanco> {
       where: { date: { gte: inicio, lte: fim } },
       select: { amount: true, date: true, category: true, supplier: { select: { name: true } } },
     }),
-    prisma.order.findFirst({ where: { status: { not: "cancelled" } }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+    prisma.order.findFirst({ where: SO_VENDA, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
   ]);
 
   const meses = z();

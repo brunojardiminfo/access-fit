@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { resumoDoMes } from "@/lib/resumoDoMes";
-import { lerMes, nomeDoMes, ROTULO_FORMA, eDinheiroNaConta } from "@/lib/financeiro";
+import { lerMes, nomeDoMes, ROTULO_FORMA, eDinheiroNaConta, SO_VENDA, saldoEmAberto } from "@/lib/financeiro";
 import FinanceiroClient from "./FinanceiroClient";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +43,7 @@ export default async function FinanceiroPage({
 
   const [vendas, recebimentos, despesas] = await Promise.all([
     prisma.order.findMany({
-      where: { status: { not: "cancelled" }, createdAt: { gte: de, lt: ate } },
+      where: { ...SO_VENDA, createdAt: { gte: de, lt: ate } },
       select: {
         id: true, total: true, createdAt: true, paymentMethod: true, paymentStatus: true,
         amountPaid: true, user: { select: { name: true, email: true } },
@@ -98,7 +98,7 @@ export default async function FinanceiroPage({
         data: o.createdAt.toISOString(),
         forma: ROTULO_FORMA[o.paymentMethod] || o.paymentMethod,
         pago: o.paymentStatus === "paid",
-        emAberto: Math.max(0, Math.round((o.total - o.amountPaid) * 100) / 100),
+        emAberto: saldoEmAberto(o),
       }))}
       recebimentos={recebimentos.map(p => ({
         id: p.id,
