@@ -303,6 +303,49 @@ export default function FinanceiroPage() {
     loadCardExpenses();
   };
 
+  // ── quitar em massa as contas antigas ──
+  const [quitarAte, setQuitarAte] = useState("2026-12-01");
+  const [previa, setPrevia] = useState<{ quantas: number; total: number } | null>(null);
+  const [quitando, setQuitando] = useState(false);
+  const [recadoQuitar, setRecadoQuitar] = useState("");
+
+  /*
+   * A PRÉVIA VEM ANTES DO BOTÃO DE CONFIRMAR, e não é enfeite: um dia errado
+   * no campo da data marcaria meio ano de contas como pagas de uma vez, e
+   * desfazer seria clicar uma a uma. Ver "37 linhas, R$ 12.480,00" antes
+   * deixa o erro de digitação aparecer enquanto ainda dá para voltar.
+   */
+  /*
+   * NÃO LIMPA O RECADO AQUI. Esta função é chamada logo depois de marcar, para
+   * a prévia voltar a zero — e limpando o recado ela apagava o "37 contas
+   * marcadas" no mesmo instante em que ele aparecia. Quem limpa é a troca da
+   * data, que é quando a mensagem realmente deixa de valer.
+   */
+  const verPrevia = useCallback(async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(quitarAte)) { setPrevia(null); return; }
+    const r = await fetch(`/api/admin/despesas/quitar-ate?ate=${quitarAte}`);
+    setPrevia(r.ok ? await r.json() : null);
+  }, [quitarAte]);
+
+  useEffect(() => { if (tab === "cartao") verPrevia(); }, [tab, verPrevia]);
+
+  const confirmarQuitacao = async () => {
+    if (!previa || previa.quantas === 0) return;
+    const quando = quitarAte.split("-").reverse().join("/");
+    if (!confirm(`Marcar ${previa.quantas} conta(s) como pagas, com vencimento até ${quando}? Somam ${fmt(previa.total)}.`)) return;
+    setQuitando(true);
+    const r = await fetch("/api/admin/despesas/quitar-ate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ate: quitarAte }),
+    });
+    setQuitando(false);
+    if (!r.ok) { setRecadoQuitar("Não consegui marcar. Tenta de novo."); return; }
+    const { marcadas } = await r.json();
+    setRecadoQuitar(`${marcadas} conta(s) marcada(s) como paga(s).`);
+    verPrevia();
+    loadCardExpenses();
+  };
+
   const abrirParcela = (e: Expense) => {
     setParcelaEdit(e);
     setParcelaForm({
@@ -1047,6 +1090,33 @@ export default function FinanceiroPage() {
             <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8rem" }}>{cardExpenses.length} lançamentos</p>
           </div>
           <CardPaymentForm onSuccess={loadCardExpenses} />
+          {/* ── quitar de uma vez o que ficou para trás ── */}
+          {previa && previa.quantas > 0 && (
+            <div data-bloco="quitar-antigas" style={{ backgroundColor: "#fff8e1", border: "1px solid rgba(184,137,26,0.45)", borderRadius: "0.875rem", padding: "1rem 1.1rem", marginBottom: "1rem" }}>
+              <div style={{ color: "#5a4a2a", fontSize: "0.85rem", lineHeight: 1.6, marginBottom: "0.7rem" }}>
+                <strong data-valor="previa-quantas">{previa.quantas}</strong> conta(s) com vencimento até a data abaixo
+                ainda estão sem a marca de pagas, somando <strong>{fmt(previa.total)}</strong>.
+                <br />
+                <span style={{ color: "#9a8060", fontSize: "0.78rem" }}>
+                  Isto só marca o que já foi pago. Nenhum valor é alterado nem apagado, e dá para desmarcar uma a uma depois.
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: "0.6rem", alignItems: "center", flexWrap: "wrap" }}>
+                <input type="date" data-campo="quitar-ate" value={quitarAte}
+                  onChange={e => { setQuitarAte(e.target.value); setRecadoQuitar(""); }} onBlur={verPrevia}
+                  style={{ ...inp({ width: "auto" }) }} />
+                <button onClick={confirmarQuitacao} disabled={quitando} data-acao="quitar-antigas"
+                  style={{ backgroundColor: "#1f7a3a", color: "#fff", fontWeight: 800, fontSize: "0.82rem", padding: "0.6rem 1.1rem", borderRadius: "0.7rem", border: "none", cursor: quitando ? "wait" : "pointer", whiteSpace: "nowrap" }}>
+                  {quitando ? "marcando…" : `✓ Marcar as ${previa.quantas} como pagas`}
+                </button>
+              </div>
+              {recadoQuitar && <p data-recado="quitar" style={{ color: "#1f7a3a", fontSize: "0.8rem", fontWeight: 700, marginTop: "0.6rem" }}>{recadoQuitar}</p>}
+            </div>
+          )}
+          {recadoQuitar && (!previa || previa.quantas === 0) && (
+            <p data-recado="quitar" style={{ color: "#1f7a3a", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.8rem" }}>{recadoQuitar}</p>
+          )}
+
           <p style={{ color: "#9a8060", fontSize: "0.78rem", margin: "0 0 0.5rem 0.25rem" }}>
             Clique numa linha para ajustar o vencimento ou o valor daquela parcela. As outras parcelas da mesma compra não mudam.
           </p>
