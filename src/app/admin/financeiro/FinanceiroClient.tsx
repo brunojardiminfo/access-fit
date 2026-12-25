@@ -28,6 +28,17 @@ export default function FinanceiroClient({
   const router = useRouter();
   const [aba, setAba] = useState<"vendas" | "saidas" | "cartao">("vendas");
 
+  /*
+   * Pago é quem tem `paymentStatus = "paid"`, não quem tem saldo zero. São
+   * coisas diferentes desde que a venda no link passou a ser quitada com o
+   * líquido: ali o saldo nunca zera, porque a taxa da operadora fica como
+   * diferença, e o pedido está pago do mesmo jeito.
+   */
+  const vendasPagas = vendas.filter(v => v.pago);
+  const vendasAbertas = vendas.filter(v => !v.pago);
+  const totalPago = vendasPagas.reduce((s, v) => s + v.valor, 0);
+  const totalAberto = vendasAbertas.reduce((s, v) => s + v.emAberto, 0);
+
   /**
    * Recebimentos gravados na data da venda, de link e cartão.
    *
@@ -103,7 +114,15 @@ export default function FinanceiroClient({
       {/* ── Os números do mês, acima das abas: eles não mudam de aba ── */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: "0.8rem", marginBottom: "1.2rem" }}>
         {[
-          { r: "Vendido", v: resumo.vendido, cor: "#1a1510", sub: `${resumo.pedidos} pedidos · ticket ${formatCurrency(resumo.ticket)}` },
+          /*
+            O SUBTÍTULO DIZ QUANTOS JÁ FORAM PAGOS. "Vendido" continua sendo o
+            que a loja vendeu no mês, pago ou não — é o número que responde
+            "como foi o mês". Mas a lista logo abaixo conta só os pagos, e sem
+            esta linha os dois números pareceriam discordar: 4 pedidos aqui,
+            2 na lista. Dizendo os dois, cada um fica claro no que é.
+          */
+          { r: "Vendido", v: resumo.vendido, cor: "#1a1510",
+            sub: `${resumo.pedidos} pedido${resumo.pedidos === 1 ? "" : "s"} · ${vendasPagas.length} já pago${vendasPagas.length === 1 ? "" : "s"} · ticket ${formatCurrency(resumo.ticket)}` },
           { r: "Entrou", v: resumo.entrou, cor: "#1a8a2a", sub: resumo.aReceber > 0 ? `a cair: ${formatCurrency(resumo.aReceber)}` : "nada agendado para frente" },
           { r: "Saiu", v: resumo.saiu, cor: "#c04040", sub: `sobrou ${formatCurrency(resumo.entrou - resumo.saiu)}` },
           { r: "Em aberto", v: resumo.emAberto, cor: "#b8891a", sub: resumo.atrasados > 0 ? `${resumo.atrasados} em atraso` : "nenhum atrasado" },
@@ -161,8 +180,33 @@ export default function FinanceiroClient({
             </div>
           )}
 
-          <Lista titulo={`Vendas do mês (${vendas.length})`} vazio="Nenhuma venda neste mês.">
-            {vendas.map(v => (
+          {/*
+            DUAS LISTAS, NÃO UMA.
+
+            "Vendas do mês" misturava o que foi pago com o que não foi, e a
+            contagem do título somava os dois — 27 vendas das quais boa parte
+            ainda não tinha entrado. Ele pediu que a contagem fosse só do que
+            já foi pago, e está certo: é esse número que diz como o mês foi.
+
+            Mas os não pagos NÃO somem da tela. Eles são a lista de cobrança:
+            sumindo, a venda em aberto vira uma que ninguém lembra de cobrar.
+            Ficam logo abaixo, com o nome e o saldo, separados do que fechou.
+          */}
+          <Lista titulo={`Vendas pagas do mês (${vendasPagas.length})`}
+            vazio="Nenhuma venda paga neste mês."
+            nota={vendasPagas.length > 0 ? `${formatCurrency(totalPago)} já recebido destas vendas.` : undefined}>
+            {vendasPagas.map(v => (
+              <Linha key={v.id} esquerda={v.cliente} meio={`${dia(v.data)} · ${v.forma}`}
+                direita={formatCurrency(v.valor)} verde />
+            ))}
+          </Lista>
+
+          <Lista titulo={`Aguardando pagamento (${vendasAbertas.length})`}
+            vazio="Tudo que foi vendido no mês já está pago."
+            nota={vendasAbertas.length > 0
+              ? `${formatCurrency(totalAberto)} a receber destas vendas. Não entram na contagem acima.`
+              : undefined}>
+            {vendasAbertas.map(v => (
               <Linha key={v.id} esquerda={v.cliente} meio={`${dia(v.data)} · ${v.forma}`}
                 direita={formatCurrency(v.valor)}
                 aviso={v.emAberto > 0 ? `${formatCurrency(v.emAberto)} em aberto` : undefined} />

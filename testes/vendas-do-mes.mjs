@@ -43,6 +43,7 @@ const cria = (sufixo, status, pagStatus, total, pago, forma) => sql(`
           timestamp '${DIA}', now())`);
 
 let antesDoTeste = null;   // "Vendido no mês" antes de qualquer semeadura
+let pagasAntes = 0, abertasAntes = 0;
 
 /*
  * SEM DIFERENCIAR MAIÚSCULAS. O rótulo é escrito "Vendido no mês" no código,
@@ -72,6 +73,12 @@ try {
   antesDoTeste = emReais(await pg.locator('body').innerText(), 'Vendido no mês');
   checa('consegui ler o "vendido no mês" antes de semear', antesDoTeste !== null, String(antesDoTeste));
 
+  await pg.goto(`${B}/admin/financeiro`, { waitUntil: 'networkidle' });
+  await pg.waitForTimeout(1800);
+  const inicial = await pg.locator('body').innerText();
+  pagasAntes = Number((inicial.match(/Vendas pagas do mês \((\d+)\)/) || [0, '0'])[1]);
+  abertasAntes = Number((inicial.match(/Aguardando pagamento \((\d+)\)/) || [0, '0'])[1]);
+
   // quitada no link, taxa de 9,80 absorvida pela loja
   cria('link-quitado', 'delivered', 'paid', 159.80, 150.00, 'link');
   // de fato em aberto: Pix que ninguem pagou
@@ -90,7 +97,7 @@ try {
    * mesmo corpo: se o pedido sumisse da lista o teste passaria à toa, então
    * a primeira assertiva confirma que ele está lá.
    */
-  checa('o pedido do link está na lista', /159,80/.test(tela));
+  checa('o pedido do link está na tela', /159,80/.test(tela));
   checa('pedido quitado no link não mostra saldo em aberto',
         !/9,80 em aberto/.test(tela),
         (tela.match(/[\d.,]+ em aberto/g) || []).join(' · ') || 'nenhum');
@@ -101,12 +108,20 @@ try {
   checa('a peça em Home Try-On não entra nas vendas do mês',
         !/222,00/.test(tela), /222,00/.test(tela) ? 'apareceu' : 'fora');
 
-  // a contagem do título tem que bater com o que a lista mostra
-  const titulo = tela.match(/Vendas do mês \((\d+)\)/);
-  const linhasVisiveis = (tela.match(/\d{2}\/\d{2} · /g) || []).length;
-  checa('o título conta o que a lista mostra',
-        !!titulo && Number(titulo[1]) <= linhasVisiveis,
-        titulo ? `título ${titulo[1]} · linhas ${linhasVisiveis}` : 'sem título');
+  /*
+   * A CONTAGEM DO TÍTULO É SÓ DO QUE FOI PAGO. Semeei um pago e um em
+   * aberto: se o título somasse os dois, contaria dois a mais.
+   */
+  const pagas = tela.match(/Vendas pagas do mês \((\d+)\)/);
+  const abertas = tela.match(/Aguardando pagamento \((\d+)\)/);
+  checa('existe a lista de vendas pagas', !!pagas, pagas ? pagas[0] : 'não achei');
+  checa('existe a lista de aguardando pagamento', !!abertas, abertas ? abertas[0] : 'não achei');
+  checa('o pedido quitado conta como venda paga',
+        !!pagas && Number(pagas[1]) === pagasAntes + 1,
+        pagas ? `${pagas[1]} (eram ${pagasAntes})` : 'sem título');
+  checa('o pedido em aberto NÃO conta como venda paga, e sim na outra lista',
+        !!abertas && Number(abertas[1]) === abertasAntes + 1,
+        abertas ? `${abertas[1]} (eram ${abertasAntes})` : 'sem título');
 
   /*
    * A TELA INICIAL É MEDIDA, não lida por texto. Ela não lista pedidos: só
