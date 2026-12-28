@@ -46,6 +46,19 @@ function distancia(i: number, atual: number, total: number) {
 
 export default function HeroCarousel({ produtos, isMobile, videos = {} }: { produtos: Produto[]; isMobile: boolean; videos?: Record<string, Video> }) {
   const [atual, setAtual] = useState(0);
+  /*
+   * IPHONE EM MODO DE BAIXO CONSUMO RECUSA O AUTOPLAY.
+   *
+   * Mesmo mudo. Na gravação do Bruno, com 39% de bateria, o vídeo ficou
+   * parado com o botão de play gigante do iOS por cima da peça — pior do
+   * que não ter vídeo. O iOS desenha esse botão em qualquer <video> pausado,
+   * e não há CSS que o tire.
+   *
+   * Então quando o play é recusado a gente desiste do vídeo e mostra o
+   * cartaz: a lâmina vira uma foto comum, sem botão nenhum, e o carrossel
+   * segue no ritmo normal.
+   */
+  const [recusou, setRecusou] = useState<Record<string, boolean>>({});
   const [pausado, setPausado] = useState(false);
   const toqueX = useRef<number | null>(null);
 
@@ -53,7 +66,10 @@ export default function HeroCarousel({ produtos, isMobile, videos = {} }: { prod
   const vai = useCallback((i: number) => setAtual((i + total) % total), [total]);
 
   // A peça da frente tem vídeo? Então o relógio de 4,5s não manda nela.
-  const videoNaFrente = !!videos[produtos[atual]?.slug];
+  const slugDaFrente = produtos[atual]?.slug;
+  const videoNaFrente = !!videos[slugDaFrente] && !recusou[slugDaFrente];
+  // Alguma peça da vitrine tem vídeo? Então o palco inteiro veste a altura dele.
+  const temVideo = produtos.some(p => videos[p.slug]);
 
   useEffect(() => {
     if (pausado || total < 2) return;
@@ -95,7 +111,23 @@ export default function HeroCarousel({ produtos, isMobile, videos = {} }: { prod
 
       {/* Palco: as peças ficam empilhadas, não enfileiradas. A da frente é a
           que vende; as de trás dão profundidade de vitrine. */}
-      <div style={{ position: "relative", aspectRatio: isMobile ? "1/1.05" : "1/1.15", perspective: 1200 }}>
+      {/*
+        * O PALCO TEM A PROPORÇÃO DO VÍDEO QUANDO EXISTE VÍDEO.
+        *
+        * Antes o cartão era quase quadrado e o vídeo 9:16: sobrava barra
+        * cinza dos dois lados, que no celular lê como espaço vazio dentro do
+        * produto. Cortar o vídeo para o quadrado comia cabeça e pés.
+        *
+        * A saída foi encontrar as duas no meio: o arquivo foi reencodado em
+        * 1:1.45 (perdendo só a folga de teto e de chão, com o corpo inteiro
+        * preservado nas tomadas abertas) e o palco usa a mesma proporção.
+        * Mesma proporção dos dois lados = zero barra, zero corte.
+        *
+        * A proporção vale para TODAS as lâminas da temporada, não só para a
+        * do vídeo: trocar a altura do palco ao virar a peça faria a página
+        * inteira pular embaixo do dedo da cliente.
+        */}
+      <div style={{ position: "relative", aspectRatio: temVideo ? "1/1.45" : (isMobile ? "1/1.05" : "1/1.15"), perspective: 1200 }}>
           {produtos.map((p, i) => {
             const d = distancia(i, atual, total);
             const longe = Math.abs(d) > VIZINHOS;
@@ -143,8 +175,15 @@ export default function HeroCarousel({ produtos, isMobile, videos = {} }: { prod
                   * gastos para mostrar nada: as vizinhas aparecem a 30% de
                   * opacidade e com 4px de blur.
                   */}
+                {/*
+                  * Recusado o autoplay, a lâmina cai no CARTAZ, não na foto
+                  * de catálogo. Dois motivos: o cartaz já veio baixado pelo
+                  * atributo `poster`, e tem a proporção do cartão — a foto
+                  * de catálogo tem outra e voltaria a ser cortada, que é
+                  * justamente o que acabamos de consertar.
+                  */}
                 {vid ? (
-                  frente ? (
+                  frente && !recusou[p.slug] ? (
                     /*
                      * A PEÇA INTEIRA, SOBRE UM FUNDO DESFOCADO DELA MESMA.
                      *
@@ -169,9 +208,18 @@ export default function HeroCarousel({ produtos, isMobile, videos = {} }: { prod
                         src={vid.video}
                         poster={vid.poster}
                         autoPlay muted playsInline preload="auto"
+                        ref={el => {
+                          if (!el) return;
+                          const t = el.play();
+                          // `play()` devolve Promise nos navegadores atuais, e
+                          // undefined em alguns antigos — daí o `?.`.
+                          t?.catch(() => setRecusou(r => ({ ...r, [p.slug]: true })));
+                        }}
                         // Sem `loop`: o vídeo toca uma vez e passa a vez.
                         onEnded={() => vai(atual + 1)}
-                        style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                        // `cover` de novo, e agora sem corte: o arquivo tem a
+                        // mesma proporção do cartão.
+                        style={{ position: "relative", width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                       />
                     </>
                   ) : (

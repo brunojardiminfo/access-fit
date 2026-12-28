@@ -213,19 +213,34 @@ try {
   const corte = await pg.evaluate(() => {
     const v = document.querySelector('.hero-secao video');
     if (!v) return null;
-    const cartao = v.closest('a');
-    const fundo = cartao ? cartao.querySelector('img[aria-hidden="true"]') : null;
+    const r = v.getBoundingClientRect();
+    if (!v.videoWidth || !r.width) return { folga: null };
+    const rv = v.videoWidth / v.videoHeight;   // proporção do arquivo
+    const rc = r.width / r.height;             // proporção da caixa na tela
     return {
       ajuste: getComputedStyle(v).objectFit,
-      temFundo: !!fundo,
-      fundoBorrado: fundo ? /blur\(/.test(getComputedStyle(fundo).filter) : false,
+      razaoVideo: +rv.toFixed(3),
+      razaoCartao: +rc.toFixed(3),
+      folga: +Math.abs(rv - rc).toFixed(3),
     };
   });
-  checa('o vídeo mostra a peça inteira, sem cortar', !!corte && corte.ajuste === 'contain',
-        corte ? corte.ajuste : 'sem <video>');
-  checa('com fundo desfocado nas laterais, não buraco preto',
-        !!corte && corte.temFundo && corte.fundoBorrado,
-        corte ? `fundo=${corte.temFundo} borrado=${corte.fundoBorrado}` : '');
+  /*
+   * SEM BARRA E SEM CORTE: o arquivo tem a proporção do cartão.
+   *
+   * Duas versões erradas antes desta. `cover` num cartão quase quadrado
+   * cortava cabeça e pés. `contain` mostrava o corpo inteiro mas deixava
+   * barra cinza dos dois lados — o Bruno viu no celular e chamou, com
+   * razão, de espaço vazio dentro do produto.
+   *
+   * A asserção que importa não é qual `object-fit` está escrito no CSS: é
+   * se sobra faixa. Com as duas proporções iguais não sobra, qualquer que
+   * seja o ajuste. Então é isso que o teste mede.
+   */
+  checa('a proporção do vídeo bate com a do cartão (sem barra, sem corte)',
+        !!corte && corte.folga !== null && corte.folga < 0.04,
+        corte && corte.folga !== null
+          ? `vídeo ${corte.razaoVideo} × cartão ${corte.razaoCartao} (folga ${corte.folga})`
+          : 'sem <video>');
 
   checa('o arquivo do vídeo carregou', !!rodou && rodou.larg > 0,
         rodou ? `${rodou.larg}px de largura` : 'sem <video>');
@@ -259,6 +274,40 @@ try {
   checa('dá para trocar de peça pelas bolinhas', fora.bolinhas >= 3, `${fora.bolinhas}`);
   checa('o Milano fora da frente para de tocar', fora.videos === 0, `${fora.videos} vídeo(s) ainda no DOM`);
   checa('e vira cartaz atrás das outras', fora.cartaz === 1, `${fora.cartaz} cartaz(es)`);
+
+  /*
+   * 2d. O IPHONE QUE RECUSA O AUTOPLAY.
+   *
+   * Não dá para pôr um iPhone em modo de baixo consumo aqui, mas dá para
+   * reproduzir o que ele faz: `play()` rejeitando. Uma aba nova com
+   * `HTMLMediaElement.prototype.play` trocado por uma promessa rejeitada
+   * encena exatamente o caso da gravação do Bruno.
+   *
+   * O certo é a lâmina virar foto: nada de <video> parado, que é onde o iOS
+   * desenha o botão de play gigante por cima da peça.
+   */
+  const aba = await pg.context().newPage();
+  await aba.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () {
+      return Promise.reject(new DOMException('recusado pelo teste', 'NotAllowedError'));
+    };
+  });
+  await aba.goto(B + '/', { waitUntil: 'networkidle' });
+  await aba.waitForTimeout(2500);
+  const semAutoplay = await aba.evaluate(() => {
+    const h = document.querySelector('.hero-secao');
+    return h ? {
+      videos: h.querySelectorAll('video').length,
+      cartaz: h.querySelectorAll('img[src="/videos/top-milano.jpg"]').length,
+    } : null;
+  });
+  await aba.close();
+  checa('autoplay recusado: nenhum vídeo parado na tela',
+        !!semAutoplay && semAutoplay.videos === 0,
+        semAutoplay ? `${semAutoplay.videos} vídeo(s)` : 'sem .hero-secao');
+  checa('e a lâmina vira o cartaz, sem botão de play',
+        !!semAutoplay && semAutoplay.cartaz >= 1,
+        semAutoplay ? `${semAutoplay.cartaz} cartaz(es)` : '');
 
   // 3. a ordem
   const naSecao = await pg.evaluate(() => {
