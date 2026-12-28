@@ -78,10 +78,23 @@ export default async function HomePage() {
         .filter((p): p is NonNullable<typeof p> => !!p)
     : [];
 
+  /*
+   * O CARROSSEL DO TOPO É A SELEÇÃO DE VERÃO, não o `featuredHero` do banco.
+   *
+   * Bruno: "as peças que estão em evidência é o sale, tem que estar as que
+   * mais saem". A primeira versão só mudou a ORDEM das seções mais abaixo e
+   * deixou o carrossel como estava — e o carrossel abria com uma legging
+   * marcada SALE -20%. Era exatamente a peça em evidência de que ele
+   * reclamou.
+   *
+   * Fora da temporada nada muda: volta a ser o `featuredHero`.
+   */
+  const heroDaVez = verao.length >= 4 ? verao : heroProducts;
+
   // O carrossel do topo quer ao menos 4 peças: completa com as novidades
-  const displayHeroProducts = heroProducts.length >= 4
-    ? heroProducts
-    : [...heroProducts, ...newArrivals.filter(n => !heroProducts.some(h => h.id === n.id))].slice(0, 6);
+  const displayHeroProducts = heroDaVez.length >= 4
+    ? heroDaVez
+    : [...heroDaVez, ...newArrivals.filter(n => !heroDaVez.some(h => h.id === n.id))].slice(0, 6);
   const displayFeaturedProducts = featuredProducts.length >= 4 ? featuredProducts : newArrivals.slice(4, 8);
   const displaySaleProducts = saleProducts.slice(0, 12);
 

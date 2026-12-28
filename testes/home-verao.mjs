@@ -122,6 +122,24 @@ try {
   checa('e a seleção vem ANTES do SALE na página', pos.antes,
         pos.antes ? "" : "a seleção está depois do SALE");
 
+  /*
+   * 2. O CARROSSEL DO TOPO.
+   *
+   * A asserção que faltou na primeira versão. Mover a ordem das seções não
+   * resolve o pedido do Bruno se o carrossel — a primeira coisa que se vê —
+   * continua abrindo com uma peça de SALE. Em produção abria mesmo: Legging
+   * Elite Prime, SALE -20%, antes de qualquer seção.
+   */
+  const noHeroi = await pg.evaluate(() => {
+    const h = document.querySelector('.hero-secao');
+    return h ? [...h.querySelectorAll('a[href^="/produtos/"]')].map(a => a.getAttribute('href').replace('/produtos/', '')) : null;
+  });
+  checa('o carrossel do topo existe', Array.isArray(noHeroi) && noHeroi.length > 0,
+        noHeroi === null ? 'sem .hero-secao' : `${(noHeroi || []).length} peças`);
+  checa('e só traz peças da seleção de verão',
+        (noHeroi || []).length > 0 && noHeroi.every(sl => SELECAO_DE_VERAO.includes(sl)),
+        (noHeroi || []).filter(sl => !SELECAO_DE_VERAO.includes(sl)).join(', ') || 'todas da seleção');
+
   // 3. a ordem
   const naSecao = await pg.evaluate(() => {
     const sec = document.querySelector('[data-secao="selecao-verao"]');
