@@ -11,6 +11,7 @@ import AvisoLancamento from "./components/AvisoLancamento";
 interface HomeClientProps {
   newArrivals: any[];
   heroProducts: any[];
+  videosDoHeroi?: Record<string, { video: string; poster: string }>;
   mostrarAviso?: boolean;
   featuredProducts: any[];
   saleProducts: any[];
@@ -28,6 +29,7 @@ interface HomeClientProps {
 export default function HomeClient({
   newArrivals,
   heroProducts,
+  videosDoHeroi = {},
   mostrarAviso = false,
   featuredProducts,
   saleProducts,
@@ -97,7 +99,7 @@ export default function HomeClient({
           </div>
 
           {/* Carrossel de peças */}
-          <HeroCarousel produtos={heroProducts} isMobile={isMobile} />
+          <HeroCarousel produtos={heroProducts} isMobile={isMobile} videos={videosDoHeroi} />
         </div>
       </section>
 
