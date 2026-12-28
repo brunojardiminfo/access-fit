@@ -11,6 +11,8 @@ type Parceira = {
   user: { id: string; name: string | null; email: string } | null;
   pedidos: number; vendido: number; cashbackGerado: number;
   jaCreditado: number; aCreditar: number; saldoNaLoja: number;
+  recebido: number; usado: number;
+  extrato?: { data: string; valor: number; rotulo: string; nota: string | null }[];
 };
 
 const CARTAO = {
@@ -242,6 +244,7 @@ export default function ParceirasClient({ clientes, cupons }: { clientes: Client
                   { r: "vendeu", v: formatCurrency(p.vendido) },
                   { r: "cashback gerado", v: formatCurrency(p.cashbackGerado) },
                   { r: "já creditado", v: formatCurrency(p.jaCreditado) },
+                  { r: "já usou", v: formatCurrency(p.usado) },
                   { r: "saldo na loja", v: formatCurrency(p.saldoNaLoja), destaque: true },
                 ].map(c => (
                   <div key={c.r} style={{ backgroundColor: "#FAF6EE", borderRadius: "0.7rem", padding: "0.7rem 0.85rem" }}>
@@ -250,6 +253,41 @@ export default function ParceirasClient({ clientes, cupons }: { clientes: Client
                   </div>
                 ))}
               </div>
+
+              {/*
+                A CONTA ESCRITA POR EXTENSO, porque a pergunta dele foi
+                exatamente essa: "esses R$ 50 são novos ou é o antigo que não
+                abateu?". Com recebido e usado lado a lado, a resposta é ler
+                a linha em vez de subtrair dois totais de cabeça.
+              */}
+              <p data-conta="saldo" style={{ marginTop: "0.7rem", color: "#5a4a2a", fontSize: "0.82rem", lineHeight: 1.6 }}>
+                Recebeu <strong>{formatCurrency(p.recebido)}</strong> no total
+                {" · "}já usou <strong>{formatCurrency(p.usado)}</strong>
+                {" · "}sobra <strong style={{ color: "#b8891a" }}>{formatCurrency(p.saldoNaLoja)}</strong>
+              </p>
+
+              {p.extrato && p.extrato.length > 0 && (
+                <details data-bloco="extrato-parceira" style={{ marginTop: "0.5rem" }}>
+                  <summary style={{ cursor: "pointer", color: "#b8891a", fontSize: "0.78rem", fontWeight: 700 }}>
+                    Ver o extrato do saldo ({p.extrato.length} movimento{p.extrato.length === 1 ? "" : "s"})
+                  </summary>
+                  <div style={{ marginTop: "0.5rem", border: "1px solid rgba(140,100,20,0.15)", borderRadius: "0.7rem", overflow: "hidden" }}>
+                    {p.extrato.map((l, i) => (
+                      <div key={i} data-linha-extrato style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.6rem", padding: "0.5rem 0.75rem", backgroundColor: i % 2 ? "#FAF6EE" : "#fff", fontSize: "0.78rem" }}>
+                        <span style={{ color: "#9a8060", whiteSpace: "nowrap" }}>
+                          {new Date(l.data).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" })}
+                        </span>
+                        <span style={{ color: "#1a1510", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {l.rotulo}{l.nota ? ` — ${l.nota}` : ""}
+                        </span>
+                        <strong style={{ color: l.valor < 0 ? "#c04040" : "#1a8a2a", whiteSpace: "nowrap" }}>
+                          {l.valor < 0 ? "−" : "+"}{formatCurrency(Math.abs(l.valor))}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
 
               {p.aCreditar > 0 && (
                 <div style={{ marginTop: "0.9rem", display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
