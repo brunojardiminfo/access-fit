@@ -7,6 +7,7 @@ import { consultaDaVitrine } from "@/lib/cacheDaVitrine";
 import { PECA_PUBLICA } from "@/lib/pecaPublica";
 import { blackNovemberAtiva, chamadaDePrazo } from "@/lib/blackNovember";
 import { natalAtivo, chamadaDoNatal } from "@/lib/natal";
+import { veraoAtivo, SELECAO_DE_VERAO, CHAMADA as CHAMADA_VERAO } from "@/lib/verao";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic";
  * regra de 90 dias, uma hora de atraso não muda nada.
  */
 const vitrineDaHome = consultaDaVitrine(["home"], async () => {
-  const [heroProducts, featuredProducts, newArrivals, saleProducts, categories] = await Promise.all([
+  const [heroProducts, featuredProducts, newArrivals, saleProducts, categories, selecaoVerao] = await Promise.all([
     prisma.product.findMany({
       where: { featuredHero: true, ...PECA_NA_VITRINE },
       select: PECA_PUBLICA,
@@ -47,13 +48,35 @@ const vitrineDaHome = consultaDaVitrine(["home"], async () => {
       take: 12,
     }),
     prisma.category.findMany({ orderBy: { name: "asc" } }),
+    /*
+     * A seleção de verão, buscada pelos slugs escolhidos a dedo.
+     *
+     * `PECA_NA_VITRINE` entra aqui também: peça esgotada não aparece em
+     * lugar nenhum da loja, e abrir a home com uma que não dá para comprar
+     * seria o pior lugar possível para quebrar essa regra.
+     */
+    prisma.product.findMany({
+      where: { slug: { in: [...SELECAO_DE_VERAO] }, ...PECA_NA_VITRINE },
+      select: PECA_PUBLICA,
+    }),
   ]);
-  return { heroProducts, featuredProducts, newArrivals, saleProducts, categories };
+  return { heroProducts, featuredProducts, newArrivals, saleProducts, categories, selecaoVerao };
 });
 
 export default async function HomePage() {
-  const { heroProducts, featuredProducts, newArrivals, saleProducts, categories } =
+  const { heroProducts, featuredProducts, newArrivals, saleProducts, categories, selecaoVerao } =
     await vitrineDaHome();
+
+  /*
+   * A ORDEM DA SELEÇÃO É A DA LISTA, não a do banco. O `in` do Prisma devolve
+   * na ordem que quiser, e a vitrine de verão foi montada numa sequência
+   * pensada — top, short, top, top, short — que o banco não tem como saber.
+   */
+  const verao = veraoAtivo()
+    ? SELECAO_DE_VERAO
+        .map(slug => selecaoVerao.find(p => p.slug === slug))
+        .filter((p): p is NonNullable<typeof p> => !!p)
+    : [];
 
   // O carrossel do topo quer ao menos 4 peças: completa com as novidades
   const displayHeroProducts = heroProducts.length >= 4
@@ -92,6 +115,7 @@ export default async function HomePage() {
       saleProducts={displaySaleProducts}
       black={naBlack ? { prazo: chamadaDePrazo() } : null}
       natal={noNatal ? { prazo: chamadaDoNatal() } : null}
+      verao={verao.length > 0 ? { pecas: verao, chamada: CHAMADA_VERAO } : null}
       categories={categories}
       categoryIcons={categoryIcons}
     />
