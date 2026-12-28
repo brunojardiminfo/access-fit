@@ -1,6 +1,6 @@
 "use client";
 import { desenharCartaoDaCaixa, enviarStory } from "@/lib/storyCanvas";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 function fmt(n: number) { return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
@@ -43,6 +43,38 @@ export default function MarketingClient({ gastosMarketing, totalMarketing, campa
   const [cupons, setCupons] = useState(cuponsInit);
   const [depoimentos, setDepoimentos] = useState(depInit);
   const [listaEspera, setListaEspera] = useState(listaInit);
+  const [esperaForm, setEsperaForm] = useState({ productId: "", name: "", phone: "", tamanho: "", origem: "whatsapp" });
+  const [salvandoEspera, setSalvandoEspera] = useState(false);
+  const [recadoEspera, setRecadoEspera] = useState("");
+  const [pecasParaEspera, setPecasParaEspera] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (tab !== "lista" || pecasParaEspera.length) return;
+    fetch("/api/admin/products/search?q=")
+      .then(r => r.json())
+      .then(d => setPecasParaEspera(Array.isArray(d) ? d : (d.products || [])))
+      .catch(() => {});
+  }, [tab, pecasParaEspera.length]);
+
+  const campoEspera = {
+    padding: "0.55rem 0.75rem", border: "1px solid rgba(140,100,20,0.3)",
+    borderRadius: "0.625rem", fontSize: "0.85rem", backgroundColor: "#FAF6EE",
+    outline: "none", width: "100%", boxSizing: "border-box" as const,
+  };
+
+  const anotarEspera = async () => {
+    setRecadoEspera(""); setSalvandoEspera(true);
+    const r = await fetch("/api/admin/lista-espera", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(esperaForm),
+    });
+    setSalvandoEspera(false);
+    if (!r.ok) { setRecadoEspera((await r.json().catch(() => ({}))).error || "Não consegui anotar."); return; }
+    const nova = await r.json();
+    setListaEspera((p: any[]) => [nova, ...p]);
+    setEsperaForm({ productId: "", name: "", phone: "", tamanho: "", origem: "whatsapp" });
+    setRecadoEspera(`✓ Anotado. Quando a peça entrar no estoque, o aviso aparece na tela inicial.`);
+  };
   const [indicacoes, setIndicacoes] = useState(indInit);
   const [instaMetrics, setInstaMetrics] = useState(instaInit);
   const [saving, setSaving] = useState(false);
@@ -662,6 +694,49 @@ export default function MarketingClient({ gastosMarketing, totalMarketing, campa
       {/* LISTA DE ESPERA */}
       {tab === "lista" && (
         <div>
+          {/*
+            ANOTAR À MÃO, porque é assim que o pedido chega.
+            A lista só podia ser preenchida pela cliente, no botão "me avise"
+            da página da peça. Mas quase nenhum pedido vem por ali: vem no
+            WhatsApp e no Direct — "tem a legging X no P?" — e ficava na
+            cabeça dele até ser esquecido. Era essa a venda perdida.
+          */}
+          <div data-bloco="anotar-espera" style={{ backgroundColor: "#fff", border: "1px solid rgba(184,137,26,0.35)", borderRadius: "1rem", padding: "1rem 1.1rem", marginBottom: "1rem" }}>
+            <p style={{ fontWeight: 800, color: "#1a1510", fontSize: "0.9rem", marginBottom: "0.2rem" }}>➕ Anotar quem está esperando</p>
+            <p style={{ color: "#9a8060", fontSize: "0.76rem", marginBottom: "0.8rem" }}>
+              Quando chegar a peça, o aviso aparece na tela inicial — vale para qualquer cor ou tamanho que entrar.
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: "0.6rem" }}>
+              <select data-campo="espera-peca" value={esperaForm.productId}
+                onChange={e => setEsperaForm(f => ({ ...f, productId: e.target.value }))}
+                style={campoEspera}>
+                <option value="">Qual peça?</option>
+                {pecasParaEspera.map((p: any) => (
+                  <option key={p.id} value={p.id}>{p.name}{p.stock > 0 ? "" : " (sem estoque)"}</option>
+                ))}
+              </select>
+              <input data-campo="espera-nome" placeholder="Nome da cliente" value={esperaForm.name}
+                onChange={e => setEsperaForm(f => ({ ...f, name: e.target.value }))} style={campoEspera} />
+              <input data-campo="espera-fone" placeholder="WhatsApp com DDD" value={esperaForm.phone}
+                onChange={e => setEsperaForm(f => ({ ...f, phone: e.target.value }))} style={campoEspera} />
+              <input data-campo="espera-tamanho" placeholder="Tamanho / observação" value={esperaForm.tamanho}
+                onChange={e => setEsperaForm(f => ({ ...f, tamanho: e.target.value }))} style={campoEspera} />
+              <select data-campo="espera-origem" value={esperaForm.origem}
+                onChange={e => setEsperaForm(f => ({ ...f, origem: e.target.value }))} style={campoEspera}>
+                <option value="whatsapp">Pediu no WhatsApp</option>
+                <option value="instagram">Pediu no Instagram</option>
+                <option value="loja">Pediu pessoalmente</option>
+              </select>
+              <button onClick={anotarEspera} disabled={salvandoEspera} data-acao="anotar-espera"
+                style={{ backgroundColor: "#b8891a", color: "#fff", fontWeight: 800, fontSize: "0.82rem", padding: "0.6rem 1rem", borderRadius: "0.625rem", border: "none", cursor: salvandoEspera ? "wait" : "pointer" }}>
+                {salvandoEspera ? "salvando…" : "Anotar"}
+              </button>
+            </div>
+            {recadoEspera && (
+              <p data-recado="espera" style={{ marginTop: "0.6rem", fontSize: "0.8rem", fontWeight: 700, color: recadoEspera.startsWith("✓") ? "#1a8a2a" : "#c04040" }}>{recadoEspera}</p>
+            )}
+          </div>
+
           <p style={{ color: "#9a8060", fontSize: "0.875rem", marginBottom: "1rem" }}>{listaEspera.length} clientes aguardando reposição</p>
           {listaEspera.length === 0 ? (
             <div style={{ backgroundColor: "#fff", borderRadius: "1rem", border: "1px solid rgba(140,100,20,0.1)", padding: "3rem", textAlign: "center", color: "#b8a080" }}>

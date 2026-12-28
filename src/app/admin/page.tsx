@@ -37,7 +37,7 @@ export default async function AdminPage() {
   const ano = agora.getUTCFullYear(), mes = agora.getUTCMonth();
   const inicioDoDia = new Date(agora); inicioDoDia.setUTCHours(3, 0, 0, 0);
 
-  const [esteMes, passado, grafico, vendasHoje, emAtraso, pecas, aPagar] = await Promise.all([
+  const [esteMes, passado, grafico, vendasHoje, emAtraso, pecas, esperando, aPagar] = await Promise.all([
     resumoDoMes(ano, mes),
     resumoDoMes(mes === 0 ? ano - 1 : ano, mes === 0 ? 11 : mes - 1),
     ultimosMeses(6, agora),
@@ -65,6 +65,25 @@ export default async function AdminPage() {
      * marcada e não apareciam em lugar nenhum antes da aba "a pagar". Só
      * conta o que tem vencimento e não foi marcado como pago.
      */
+    /*
+     * QUEM ESTÁ ESPERANDO UMA PEÇA QUE JÁ CHEGOU.
+     *
+     * Calculado aqui, ao vivo, e não pela rotina do CRM: a rotina roda uma
+     * vez por dia, e um dia de atraso num "chegou o que ela queria" é a
+     * venda que ele disse que estava perdendo. Casa por PEÇA, de propósito
+     * — pode chegar em outra cor ou outro tamanho, e ele quer saber do
+     * mesmo jeito para poder oferecer.
+     */
+    prisma.waitlist.findMany({
+      where: { notified: false, product: { active: true, stock: { gt: 0 } } },
+      select: {
+        id: true, name: true, phone: true, tamanho: true, observacao: true,
+        origem: true, createdAt: true,
+        product: { select: { id: true, name: true, stock: true } },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 30,
+    }),
     prisma.expense.findMany({
       where: {
         paidAt: null,
@@ -107,6 +126,17 @@ export default async function AdminPage() {
       .map(p => ({ id: p.id, nome: p.name.trim(), estoque: p.stock })),
     semFoto: pecas.filter(p => parseJson<string[]>(p.images, []).filter(u => (u || "").trim()).length === 0).length,
     valorEmEstoque: arredonda(pecas.reduce((s, p) => s + p.price * Math.max(0, p.stock), 0)),
+    esperando: esperando.map(e => ({
+      id: e.id,
+      quem: e.name,
+      telefone: e.phone,
+      peca: e.product.name.trim(),
+      pecaId: e.product.id,
+      estoque: e.product.stock,
+      pediu: e.tamanho || e.observacao || null,
+      origem: e.origem,
+      desde: e.createdAt.toISOString().slice(0, 10),
+    })),
     aPagar: {
       total: arredonda(aPagar.reduce((s, e) => s + e.amount, 0)),
       vencidas: aPagar.filter(e => e.dueDate! < agora).length,

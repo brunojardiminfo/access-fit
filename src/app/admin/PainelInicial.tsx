@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { formatCurrency } from "@/lib/utils";
 
 type Mes = { rotulo: string; vendido: number; entrou: number; saiu: number };
@@ -22,6 +23,10 @@ export type DadosDoPainel = {
   estoqueBaixo: Peca[];
   semFoto: number;
   valorEmEstoque: number;
+  esperando: {
+    id: string; quem: string; telefone: string; peca: string; pecaId: string;
+    estoque: number; pediu: string | null; origem: string; desde: string;
+  }[];
   aPagar: {
     total: number;
     vencidas: number;
@@ -35,7 +40,28 @@ const CARTAO = {
   borderRadius: "1rem", padding: "1.1rem 1.25rem",
 } as const;
 
+const SO_DIGITOS = (t: string) => (t || "").replace(/\D/g, "");
+
 export default function PainelInicial({ d }: { d: DadosDoPainel }) {
+  /*
+   * A LISTA SOME DA TELA ASSIM QUE ELE AVISA, sem esperar recarregar. Ele
+   * vai avisar várias clientes seguidas; se a linha continuasse ali, ele
+   * mandaria a mesma mensagem duas vezes ou perderia a conta de onde parou.
+   */
+  const [avisados, setAvisados] = useState<Set<string>>(new Set());
+  const [salvando, setSalvando] = useState<string | null>(null);
+  const esperando = d.esperando.filter(e => !avisados.has(e.id));
+
+  const marcarAvisado = async (id: string) => {
+    setSalvando(id);
+    const r = await fetch("/api/admin/lista-espera", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    setSalvando(null);
+    if (r.ok) setAvisados(prev => new Set(prev).add(id));
+  };
+
   const variacao = d.mesPassado.vendido > 0
     ? ((d.mes.vendido - d.mesPassado.vendido) / d.mesPassado.vendido) * 100
     : null;
@@ -73,6 +99,51 @@ export default function PainelInicial({ d }: { d: DadosDoPainel }) {
               <Link href="/admin/produtos?status=sem_estoque"
                 style={{ color: "#a03030", fontSize: "0.82rem", fontWeight: 700, textDecoration: "none", paddingTop: "0.3rem" }}>
                 📦 {d.semEstoque} peça{d.semEstoque === 1 ? "" : "s"} sem estoque na vitrine →
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Chegou a peça que alguém está esperando ──
+           Vem antes dos números do mês porque é a única coisa da tela que
+           perde valor se ele demorar: a peça volta ao estoque, outra cliente
+           leva, e a que pediu fica sem. */}
+      {esperando.length > 0 && (
+        <div data-painel="esperando" style={{ ...CARTAO, borderColor: "rgba(26,138,42,0.45)", backgroundColor: "#f3fbf4" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.6rem" }}>
+            <div style={{ color: "#1a8a2a", fontSize: "0.72rem", fontWeight: 900, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+              🔔 Chegou peça que <span data-valor="esperando">{esperando.length}</span> {esperando.length === 1 ? "cliente espera" : "clientes esperam"}
+            </div>
+            <Link href="/admin/marketing?aba=lista" style={{ color: "#1a8a2a", fontSize: "0.78rem", fontWeight: 700, textDecoration: "underline" }}>
+              lista completa →
+            </Link>
+          </div>
+          <div style={{ display: "grid", gap: "0.4rem" }}>
+            {esperando.slice(0, 6).map(e => (
+              <div key={e.id} data-linha-espera style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap", padding: "0.5rem 0", borderBottom: "1px solid rgba(26,138,42,0.12)" }}>
+                <div style={{ flex: 1, minWidth: 180 }}>
+                  <div style={{ color: "#1a1510", fontSize: "0.88rem", fontWeight: 700 }}>{e.peca}</div>
+                  <div style={{ color: "#5a7a5a", fontSize: "0.75rem" }}>
+                    {e.quem}{e.pediu ? ` · pediu ${e.pediu}` : ""} · desde {e.desde.split("-").reverse().join("/")}
+                    {" · "}{e.estoque} un. em estoque
+                  </div>
+                </div>
+                <a href={`https://wa.me/55${SO_DIGITOS(e.telefone).slice(-11)}?text=${encodeURIComponent(`Oi ${e.quem.split(" ")[0]}! Chegou a ${e.peca} que tu estava esperando 💛`)}`}
+                  target="_blank" rel="noopener noreferrer"
+                  style={{ backgroundColor: "#25D366", color: "#fff", fontWeight: 800, fontSize: "0.75rem", padding: "0.4rem 0.8rem", borderRadius: "0.5rem", textDecoration: "none", whiteSpace: "nowrap" }}>
+                  Chamar no WhatsApp
+                </a>
+                <button onClick={() => marcarAvisado(e.id)} disabled={salvando === e.id}
+                  data-acao="ja-avisei" data-espera={e.id}
+                  style={{ backgroundColor: "transparent", border: "1px solid rgba(26,138,42,0.4)", color: "#1a8a2a", fontWeight: 700, fontSize: "0.75rem", padding: "0.4rem 0.7rem", borderRadius: "0.5rem", cursor: "pointer", whiteSpace: "nowrap" }}>
+                  {salvando === e.id ? "…" : "já avisei"}
+                </button>
+              </div>
+            ))}
+            {esperando.length > 6 && (
+              <Link href="/admin/marketing?aba=lista" style={{ color: "#1a8a2a", fontSize: "0.78rem", fontWeight: 700, textDecoration: "underline", marginTop: "0.2rem" }}>
+                e mais {esperando.length - 6} →
               </Link>
             )}
           </div>
