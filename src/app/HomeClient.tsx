@@ -57,7 +57,14 @@ export default function HomeClient({
         sol: cor clara aqui embaixo engoliria o texto creme por cima.
       */}
       <section className="hero-secao" style={{ background: verao
-          ? "linear-gradient(160deg, #0f2e2b 0%, #17504a 42%, #8f3f1d 100%)"
+          /*
+            NADA DE VERDE AQUI. A primeira versão ia de verde-piscina escuro
+            para terracota, e no celular do Bruno o encontro das duas deu um
+            tom encardido, de charco — não de verão. Areia quente resolve por
+            dois motivos: não briga com o dourado do texto e do botão, e
+            escurece para cima, onde o texto creme precisa de contraste.
+          */
+          ? "linear-gradient(160deg, #1b1309 0%, #4a2a12 48%, #8a4a1c 100%)"
           : "linear-gradient(160deg, #1a1510 0%, #2d2010 60%, #1a1510 100%)", position: "relative", overflow: "hidden", display: "flex", alignItems: "center" }}>
         {/* Glow */}
         <div style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 700, height: 700, borderRadius: "50%", background: verao ? "radial-gradient(circle, rgba(255,196,120,0.18) 0%, transparent 65%)" : "radial-gradient(circle, rgba(184,137,26,0.12) 0%, transparent 65%)", pointerEvents: "none" }} />
