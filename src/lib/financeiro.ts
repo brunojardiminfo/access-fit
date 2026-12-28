@@ -150,11 +150,16 @@ function arredonda(v: number) {
  * venda — há uma peça emprestada. Contar como venda infla o mês e, pior,
  * infla o "em aberto", porque a cliente não deve nada: ela está provando.
  *
+ * `brinde` é a peça que saiu sem ser vendida: a que vai para a parceira
+ * divulgar, ou a que a dona usa no treino para as meninas verem. Ela sai do
+ * estoque mas não entra em faturamento nenhum — e, contada como venda,
+ * geraria até comissão sobre dinheiro que não entrou.
+ *
  * O CRM já pensava assim (`notIn: ["cancelled", "try-on"]` em tarefas.ts) e o
  * financeiro não, então as duas telas discordavam sobre o que é uma venda.
  * Esta constante existe para não haver duas respostas.
  */
-export const NAO_E_VENDA = ["cancelled", "try-on"];
+export const NAO_E_VENDA = ["cancelled", "try-on", "brinde"];
 
 /** O filtro de pedido que conta como venda, para usar no `where` do Prisma. */
 export const SO_VENDA = { status: { notIn: NAO_E_VENDA } };

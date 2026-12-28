@@ -338,6 +338,9 @@ model Order {
   /// acumula cupom — sumia do relatório da parceira, que é justo quando ela
   /// mais vende.
   parceiraId        String?
+  /// Por que a peca saiu sem venda: parceria | modelo | cortesia.
+  /// So vale quando status = "brinde". Nulo em pedido normal.
+  brindeMotivo      String?
   deliveredAt       DateTime?
   followUpSentAt    DateTime?
   thanks24hSentAt   DateTime?

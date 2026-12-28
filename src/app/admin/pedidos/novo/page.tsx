@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { parseEstoque, quantidadeDe, coresDoEstoque, tamanhosDaCor, temCorNoEstoque, SEM_COR } from "@/lib/variacoes";
 import { getSaleInfo } from "@/lib/saleHelper";
+import { MOTIVOS_DE_BRINDE } from "@/lib/brinde/motivos";
 
 type Customer = { id: string; name: string; email: string; phone?: string };
 type Product = { id: string; name: string; price: number; stock: number; active?: boolean; sizes: string; sizeStock?: string; colors: string; images: string; isConjunto?: boolean; sellComponentsSeparately?: boolean; conjuntoItems?: Array<{ id: string; name: string; price: number }>;
@@ -60,6 +61,7 @@ export default function NovoPedidoPage() {
   const [productResults, setProductResults] = useState<Product[][]>([[]]);
   const [showProductDropdown, setShowProductDropdown] = useState<boolean[]>([false]);
   const [orderStatus, setOrderStatus] = useState("delivered");
+  const [brindeMotivo, setBrindeMotivo] = useState<string>("parceria");
   const [paymentMethod, setPaymentMethod] = useState("pix");
   const [paymentStatus, setPaymentStatus] = useState("paid");
   const [saldoCredito, setSaldoCredito] = useState(0);
@@ -263,6 +265,7 @@ export default function NovoPedidoPage() {
         userId: selectedCustomer?.id,
         newCustomer: isNewCustomer ? newCustomer : null,
         items, status: orderStatus,
+        brindeMotivo: orderStatus === "brinde" ? brindeMotivo : undefined,
         paymentMethod: orderStatus === "try-on" ? "pix" : paymentMethod,
         paymentStatus: orderStatus === "try-on"
           ? "pending"
@@ -635,6 +638,7 @@ export default function NovoPedidoPage() {
                 {[
                   { value: "try-on", label: "👗 Home Try-On", desc: "Saiu para experimentar" },
                   { value: "delivered", label: "✅ Venda", desc: "Já foi vendido" },
+                  { value: "brinde", label: "🎀 Peça cedida", desc: "Parceria ou modelo — sem venda" },
                 ].map(opt => (
                   <button key={opt.value} type="button" onClick={() => setOrderStatus(opt.value)}
                     style={{ flex: 1, padding: "0.6rem 0.875rem", borderRadius: "0.625rem", border: `2px solid ${orderStatus === opt.value ? "#b8891a" : "rgba(140,100,20,0.2)"}`, backgroundColor: orderStatus === opt.value ? "#fff8e8" : "#FAF6EE", cursor: "pointer", textAlign: "left" }}>
@@ -645,7 +649,40 @@ export default function NovoPedidoPage() {
               </div>
             </div>
 
-            {orderStatus === "try-on" ? (
+            {/*
+              PEÇA CEDIDA NÃO TEM PAGAMENTO. Mostrar forma de pagamento,
+              valor recebido e vencimento numa peça que foi dada é oferecer
+              campos que só dão para preencher errado. No lugar deles vai a
+              única coisa que importa saber: por que ela saiu.
+            */}
+            {orderStatus === "brinde" ? (
+              <>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label style={label}>Por que a peça está saindo?</label>
+                  <div style={{ display: "grid", gap: "0.5rem" }}>
+                    {MOTIVOS_DE_BRINDE.map(m => (
+                      <button key={m.valor} type="button" data-motivo={m.valor}
+                        onClick={() => setBrindeMotivo(m.valor)}
+                        style={{ textAlign: "left", padding: "0.6rem 0.875rem", borderRadius: "0.625rem", cursor: "pointer",
+                                 border: `2px solid ${brindeMotivo === m.valor ? "#b8891a" : "rgba(140,100,20,0.2)"}`,
+                                 backgroundColor: brindeMotivo === m.valor ? "#fff8e8" : "#FAF6EE" }}>
+                        <div style={{ fontWeight: 700, fontSize: "0.85rem", color: brindeMotivo === m.valor ? "#b8891a" : "#5a4a2a" }}>{m.rotulo}</div>
+                        <div style={{ fontSize: "0.72rem", color: "#9a8060", marginTop: "0.1rem" }}>{m.descricao}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label style={label}>Data</label>
+                  <input style={inp} type="date" value={date} onChange={e => setDate(e.target.value)} />
+                </div>
+                <p style={{ gridColumn: "1 / -1", fontSize: "0.78rem", color: "#5a4a2a", lineHeight: 1.6, backgroundColor: "#f0f4ff", border: "1px solid rgba(42,74,184,0.2)", borderRadius: "0.625rem", padding: "0.7rem 0.9rem", margin: 0 }}>
+                  As peças saem do estoque e <strong>não entram em faturamento</strong>.
+                  O custo delas é lançado como despesa de marketing, para a divulgação
+                  não ficar parecendo de graça.
+                </p>
+              </>
+            ) : orderStatus === "try-on" ? (
               /* Campos Home Try-On */
               <>
                 <div>
