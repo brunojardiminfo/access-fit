@@ -17,6 +17,10 @@ interface HomeClientProps {
   /** Quando a Black November está no ar, com o prazo já escrito. */
   black?: { prazo: string } | null;
   natal?: { prazo: string } | null;
+  verao?: {
+    pecas: any[];
+    chamada: { selo: string; titulo: string; destaque: string; subtitulo: string; secao: string; secaoSub: string };
+  } | null;
   categories: any[];
   categoryIcons: Record<string, string>;
 }
@@ -29,6 +33,7 @@ export default function HomeClient({
   saleProducts,
   black = null,
   natal = null,
+  verao = null,
   categories,
   categoryIcons,
 }: HomeClientProps) {
@@ -43,23 +48,41 @@ export default function HomeClient({
           .hero-grade). Decididos por isMobile, o servidor mandava a versão de
           desktop e no celular o carrossel das peças saía cortado para fora da
           tela até o JS corrigir. */}
-      <section className="hero-secao" style={{ background: "linear-gradient(160deg, #1a1510 0%, #2d2010 60%, #1a1510 100%)", position: "relative", overflow: "hidden", display: "flex", alignItems: "center" }}>
+      {/*
+        O HERÓI VESTE A ESTAÇÃO. Fora dela volta ao dourado de sempre sozinho,
+        sem ninguém lembrar — o mesmo motivo de o Natal ter data de fim.
+        O fundo do verão termina em terracota escuro, e não num laranja de
+        sol: cor clara aqui embaixo engoliria o texto creme por cima.
+      */}
+      <section className="hero-secao" style={{ background: verao
+          ? "linear-gradient(160deg, #0f2e2b 0%, #17504a 42%, #8f3f1d 100%)"
+          : "linear-gradient(160deg, #1a1510 0%, #2d2010 60%, #1a1510 100%)", position: "relative", overflow: "hidden", display: "flex", alignItems: "center" }}>
         {/* Glow */}
-        <div style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 700, height: 700, borderRadius: "50%", background: "radial-gradient(circle, rgba(184,137,26,0.12) 0%, transparent 65%)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 700, height: 700, borderRadius: "50%", background: verao ? "radial-gradient(circle, rgba(255,196,120,0.18) 0%, transparent 65%)" : "radial-gradient(circle, rgba(184,137,26,0.12) 0%, transparent 65%)", pointerEvents: "none" }} />
 
         <div className="hero-grade" style={{ maxWidth: 1200, margin: "0 auto", width: "100%", position: "relative" }}>
           {/* Texto */}
           <div>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", border: "1px solid rgba(184,137,26,0.35)", color: "var(--gold)", fontSize: isMobile ? "0.65rem" : "0.68rem", fontWeight: 700, letterSpacing: "0.15em", textTransform: "uppercase", padding: "0.4rem 1rem", borderRadius: "999px", marginBottom: "1.75rem", backgroundColor: "rgba(184,137,26,0.08)" }}>
-              ✦ Nova Coleção 2026
+              ✦ {verao ? verao.chamada.selo : "Nova Coleção 2027"}
             </span>
             <h1 style={{ fontSize: isMobile ? "clamp(1.75rem, 5vw, 2rem)" : "clamp(2.5rem, 5.5vw, 4.5rem)", fontWeight: 900, lineHeight: 1.05, color: "var(--text-main)", marginBottom: "1.5rem" }}>
-              Desbloqueie{" "}
-              <span className="gold-shimmer">sua energia</span>
-              <br />infinita.
+              {verao ? (
+                <>
+                  {verao.chamada.titulo}{" "}
+                  <span className="gold-shimmer">{verao.chamada.destaque}</span>.
+                </>
+              ) : (
+                <>
+                  Desbloqueie{" "}
+                  <span className="gold-shimmer">sua energia</span>
+                  <br />infinita.
+                </>
+              )}
             </h1>
             <p style={{ color: "rgba(250,246,238,0.65)", fontSize: isMobile ? "0.9rem" : "clamp(0.9rem, 1.8vw, 1.05rem)", lineHeight: 1.8, marginBottom: "2.5rem", maxWidth: 440 }}>
-              Cada peça criada para despertar a força que existe em você. Vista-se com intenção, mova-se com poder.
+              {verao ? verao.chamada.subtitulo
+                : "Cada peça criada para despertar a força que existe em você. Vista-se com intenção, mova-se com poder."}
             </p>
             <div className="hero-botoes">
               <Link href="/produtos" style={{ backgroundColor: "var(--gold)", color: "#16110b", fontWeight: 900, padding: isMobile ? "0.75rem 1.5rem" : "0.95rem 2.25rem", borderRadius: "0.875rem", textDecoration: "none", fontSize: isMobile ? "0.85rem" : "0.95rem", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", boxShadow: "0 4px 20px rgba(184,137,26,0.4)", width: isMobile ? "100%" : "auto" }}>
@@ -116,8 +139,48 @@ export default function HomeClient({
         </section>
       )}
 
+      {/*
+        AS QUE MAIS SAEM VÊM ANTES DO SALE.
+        A primeira vitrine da home era a do SALE, então o que ganhava a tela
+        era o que estava sobrando, e não o que a loja mais vende. Quem chega
+        pelo Instagram vem atrás da peça que viu no story — essa tem que ser
+        a primeira coisa, e o desconto vem depois, para quem rolar.
+      */}
+      {verao && verao.pecas.length > 0 && (
+        <section data-secao="selecao-verao" style={{ padding: isMobile ? "2.5rem 1rem" : "4rem 1.5rem", backgroundColor: "var(--bg)" }}>
+          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+            <div style={{ textAlign: "center", marginBottom: isMobile ? "1.5rem" : "2.25rem" }}>
+              {/*
+                O selo usa o dourado da marca, e não o verde do herói: esta
+                seção fica sobre o fundo da loja, que é escuro, e verde-escuro
+                sobre escuro não se lê. Foi o que a primeira versão fez.
+              */}
+              <span style={{ display: "inline-block", backgroundColor: "rgba(184,137,26,0.16)", color: "var(--gold)", border: "1px solid rgba(184,137,26,0.35)", fontSize: isMobile ? "0.6rem" : "0.68rem", fontWeight: 900, letterSpacing: "0.18em", padding: "0.35rem 1rem", borderRadius: 999, marginBottom: "0.75rem", textTransform: "uppercase" }}>
+                {verao.chamada.selo}
+              </span>
+              <h2 style={{ fontSize: isMobile ? "1.6rem" : "2.4rem", fontWeight: 900, color: "var(--text-main)", margin: 0, lineHeight: 1.1 }}>
+                {verao.chamada.secao}
+              </h2>
+              <p style={{ color: "var(--text-muted)", fontSize: isMobile ? "0.85rem" : "0.98rem", marginTop: "0.5rem" }}>
+                {verao.chamada.secaoSub}
+              </p>
+            </div>
+            <div className="grade-vitrine">
+              {verao.pecas.map((product, i) => (
+                <ProductCard key={product.id} product={product} indice={i} />
+              ))}
+            </div>
+            <div style={{ textAlign: "center", marginTop: isMobile ? "1.5rem" : "2rem" }}>
+              <Link href="/produtos" style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", border: "1.5px solid var(--border)", color: "var(--text-main)", fontWeight: 800, padding: isMobile ? "0.7rem 1.4rem" : "0.85rem 1.9rem", borderRadius: "0.875rem", textDecoration: "none", fontSize: isMobile ? "0.85rem" : "0.92rem" }}>
+                Ver a loja inteira <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* SALE — e, na janela da promoção, a Black November */}
-      <section style={black
+      <section data-secao="sale" style={black
         ? { padding: isMobile ? "2.25rem 1rem" : "4.5rem 1.5rem", background: "linear-gradient(180deg, #07060a 0%, #140f06 55%, var(--bg) 100%)", borderTop: "3px solid #e8c766" }
         : natal
         /* o mesmo vinho da faixa e do vale, para a página inteira ler como
