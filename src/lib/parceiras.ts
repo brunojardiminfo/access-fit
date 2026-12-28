@@ -57,6 +57,10 @@ export type ResumoParceira = {
   cashbackGerado: number;
   jaCreditado: number;
   aCreditar: number;
+  /** Tudo que já entrou na conta dela, de qualquer origem. */
+  recebido: number;
+  /** Tudo que já saiu — compras pagas com o saldo, abatimentos, devoluções. */
+  usado: number;
   saldoNaLoja: number;
 };
 
@@ -73,6 +77,15 @@ export type ResumoParceira = {
  * `aCreditar` dá zero em vez de negativo: tirar crédito que ela já pode ter
  * gastado é decisão de gente, não de fórmula. A tela mostra os dois números,
  * então o caso aparece em vez de sumir.
+ *
+ * RECEBIDO E USADO SÃO SEPARADOS, e não dá para deduzir um do outro.
+ * A tela mostrava "já creditado" e "saldo na loja" e esperava que a pessoa
+ * fizesse a subtração de cabeça — mas a conta só fecharia se TODO o crédito
+ * dela viesse da parceria. Uma devolução ou uma cortesia entram no saldo sem
+ * passar pelo cashback, e aí a diferença entre os dois números deixa de ser
+ * "o que ela gastou" e vira um número que não quer dizer nada.
+ *
+ * Com os dois explícitos, a conta fecha à vista: recebido − usado = saldo.
  */
 export function resumoDaParceira(
   pedidos: PedidoParaComissao[],
@@ -83,13 +96,17 @@ export function resumoDaParceira(
   const vendido = arredonda(pedidos.reduce((s, p) => s + baseDaComissao(p), 0));
   const cashbackGerado = arredonda(vendido * (comissao / 100));
   const jaCreditado = arredonda(creditosDaParceria.reduce((s, v) => s + v, 0));
+  const recebido = arredonda(extratoCompleto.filter(v => v > 0).reduce((s, v) => s + v, 0));
+  const usado = arredonda(-extratoCompleto.filter(v => v < 0).reduce((s, v) => s + v, 0));
   return {
     pedidos: pedidos.length,
     vendido,
     cashbackGerado,
     jaCreditado,
     aCreditar: Math.max(0, arredonda(cashbackGerado - jaCreditado)),
-    saldoNaLoja: arredonda(extratoCompleto.reduce((s, v) => s + v, 0)),
+    recebido,
+    usado,
+    saldoNaLoja: arredonda(recebido - usado),
   };
 }
 

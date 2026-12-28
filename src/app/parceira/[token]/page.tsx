@@ -78,6 +78,14 @@ export default async function PaginaDaParceira({ params }: { params: Promise<{ t
           </div>
           <div style={{ ...cartao, borderColor: "rgba(184,137,26,0.45)" }}>
             <div style={{ color: "var(--gold)", fontSize: "1.5rem", fontWeight: 900 }}>{moeda(r.saldoNaLoja)}</div>
+            {/* Ela também precisa entender o número. Sem dizer o que já foi
+                usado, um saldo menor do que o cashback que ela viu somar
+                parece erro da loja — e vira mensagem perguntando. */}
+            {r.usado > 0 && (
+              <div style={{ color: "var(--text-sub)", fontSize: "0.72rem", marginTop: "0.25rem" }}>
+                você já usou {moeda(r.usado)} de {moeda(r.recebido)}
+              </div>
+            )}
             <div style={{ color: "var(--text-muted)", fontSize: "0.72rem", marginTop: "0.15rem" }}>saldo para usar agora</div>
           </div>
         </div>

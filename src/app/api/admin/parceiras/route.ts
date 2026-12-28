@@ -3,6 +3,13 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { KIND_CASHBACK, baseDaComissao, novoToken, resumoDaParceira } from "@/lib/parceiras";
+import { MOTIVOS_DE_ENTRADA, MOTIVOS_DE_SAIDA } from "@/lib/credito";
+
+/** O mesmo rótulo que o extrato da cliente usa, para as duas telas falarem igual. */
+const ROTULOS_DO_CREDITO: Record<string, string> = {
+  ...Object.fromEntries([...MOTIVOS_DE_ENTRADA, ...MOTIVOS_DE_SAIDA].map(m => [m.kind, m.rotulo])),
+  [KIND_CASHBACK]: "Cashback da parceria",
+};
 
 async function souAdmin() {
   const session = await auth();
@@ -42,7 +49,7 @@ export async function GET() {
     userIds.length
       ? prisma.customerCredit.findMany({
           where: { userId: { in: userIds } },
-          select: { userId: true, amount: true, kind: true },
+          select: { userId: true, amount: true, kind: true, createdAt: true, note: true },
         })
       : Promise.resolve([]),
   ]);
@@ -61,6 +68,22 @@ export async function GET() {
       user: p.user,
       ...resumo,
       ultimas: meus.slice(0, 5).map(o => ({ id: o.id, data: o.createdAt, valor: baseDaComissao(o) })),
+      /*
+       * O EXTRATO DO SALDO, para ele poder ver o que foi usado em vez de
+       * deduzir de dois totais. Era a pergunta que ele não conseguia
+       * responder olhando a tela: "esses R$ 50 são novos ou é o antigo que
+       * não abateu?". Com as linhas à vista, a resposta é ler.
+       */
+      extrato: dela
+        .slice()
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, 20)
+        .map(c => ({
+          data: c.createdAt,
+          valor: c.amount,
+          rotulo: ROTULOS_DO_CREDITO[c.kind] || c.kind,
+          nota: c.note,
+        })),
     };
   });
 
