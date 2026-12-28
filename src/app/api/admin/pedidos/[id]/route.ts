@@ -8,6 +8,7 @@ import { montarItemDoPedido, ehVendaAvulsa } from "@/lib/itensDoPedido";
 import { recalcOrderTotals } from "@/lib/orderTotals";
 import { entradaAgora } from "@/lib/financeiro";
 import { sincronizarTaxaDaOperadora } from "@/lib/taxaOperadora";
+import { sincronizarCustoDoBrinde } from "@/lib/brindes";
 
 const STATUS_NOTIFICATION: Record<string, { title: string; body: string }> = {
   confirmed: { title: "Pedido confirmado ✅", body: "Já estamos preparando tudo para você." },
@@ -76,6 +77,14 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (body.amountPaid !== undefined || body.paymentStatus !== undefined || body.paymentMethod !== undefined) {
     await sincronizarTaxaDaOperadora(id);
   }
+
+  /*
+   * Trocar o status tira ou devolve a despesa do custo. Virou venda de
+   * verdade? A peça deixou de ser divulgação e o custo sai de marketing.
+   * Virou brinde? Entra. Sem isto, uma correção de status deixaria uma
+   * despesa órfã somando no mês para sempre.
+   */
+  if (body.status !== undefined) await sincronizarCustoDoBrinde(id);
 
   // Registra a mudança de status na jornada do pedido
   if (body.status !== undefined && body.status !== previousStatus) {

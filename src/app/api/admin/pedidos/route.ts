@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { decrementProductStock, consomeEstoque } from "@/lib/stock";
 import { montarItemDoPedido } from "@/lib/itensDoPedido";
 import { quandoEntra } from "@/lib/financeiro";
+import { ehMotivoValido, sincronizarCustoDoBrinde } from "@/lib/brindes";
 
 export async function GET(req: Request) {
   const session = await auth();
@@ -43,6 +44,18 @@ export async function POST(req: Request) {
 
   const body = await req.json();
   const { userId, newCustomer, items, paymentMethod, paymentStatus, amountPaid, notes, createdAt, dueDate, installments, discount, couponCode } = body;
+
+  /*
+   * PEÇA CEDIDA NÃO TEM DINHEIRO ENVOLVIDO.
+   *
+   * A loja não recebe nada, então o total é zero e nada fica em aberto —
+   * senão a peça dada para a parceira apareceria na cobrança dela. O valor
+   * de tabela das peças fica guardado como desconto, que é o jeito de saber
+   * depois quanto a loja deu em peças sem inventar um campo novo.
+   */
+  const ehBrinde = body.status === "brinde";
+  if (ehBrinde && !ehMotivoValido(body.brindeMotivo))
+    return NextResponse.json({ error: "Escolha o motivo da peça cedida" }, { status: 400 });
 
   let customerId = userId;
 
@@ -123,8 +136,9 @@ export async function POST(req: Request) {
   const desconto = descontoDoCupom !== null
     ? Math.min(descontoDoCupom, subtotal)
     : Math.min(Math.max(0, Number(discount) || 0), subtotal);
-  const totalComDesconto = Math.round((subtotal - desconto) * 100) / 100;
-  const paid = parseFloat(amountPaid) || 0;
+  const totalComDesconto = ehBrinde ? 0 : Math.round((subtotal - desconto) * 100) / 100;
+  const descontoFinal = ehBrinde ? subtotal : desconto;
+  const paid = ehBrinde ? 0 : (parseFloat(amountPaid) || 0);
 
   try {
 
@@ -133,13 +147,14 @@ export async function POST(req: Request) {
       data: {
         userId: customerId,
         status: body.status || "delivered",
-        paymentMethod: paymentMethod || "pix",
-        paymentStatus: paymentStatus || "paid",
+        paymentMethod: ehBrinde ? "brinde" : (paymentMethod || "pix"),
+        paymentStatus: ehBrinde ? "paid" : (paymentStatus || "paid"),
+        brindeMotivo: ehBrinde ? body.brindeMotivo : null,
         amountPaid: paid,
         total: totalComDesconto,
         subtotal,
         shipping: 0,
-        discount: desconto,
+        discount: descontoFinal,
         couponCode: cupomDoPedido,
         notes: notes || null,
         dueDate: dueDate ? new Date(dueDate) : null,
@@ -156,6 +171,12 @@ export async function POST(req: Request) {
     });
 
     await prisma.orderStatusHistory.create({ data: { orderId: order.id, status: order.status } });
+
+    /*
+     * O custo da peça cedida vira despesa. Sem isto o mês parece mais
+     * lucrativo do que foi, e divulgação fica parecendo de graça.
+     */
+    if (ehBrinde) await sincronizarCustoDoBrinde(order.id);
 
     // A baixa vem DEPOIS do pedido existir. Antes ela era a primeira coisa do
     // try: se o create falhasse — uma data inválida basta — o catch devolvia

@@ -81,7 +81,9 @@ async function moverEstoque(
  * Home Try-On (a cliente está com as peças em casa). "Aguardando" e "preview"
  * ainda não comprometem nada — o pedido pode nunca se confirmar.
  */
-const CONSOME_ESTOQUE = new Set(["confirmed", "shipped", "delivered", "try-on"]);
+/* "brinde" entra aqui: a peça cedida saiu da prateleira de verdade, e
+   deixá-la no estoque faria a vitrine oferecer o que não existe mais. */
+const CONSOME_ESTOQUE = new Set(["confirmed", "shipped", "delivered", "try-on", "brinde"]);
 
 export function consomeEstoque(status: string | null | undefined): boolean {
   return CONSOME_ESTOQUE.has(status || "");
