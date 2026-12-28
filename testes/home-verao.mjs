@@ -33,6 +33,16 @@ const selo = (fonteVerao.match(/selo:\s*`Ver[^`]*`/) || [''])[0].replace(/.*`(.*
 const destaque = (fonteVerao.match(/destaque:\s*"([^"]+)"/) || [, ''])[1];
 const CHAMADA = { selo, destaque };
 
+/*
+ * O mapa de vídeos, lido da mesma fonte. Se eu escrevesse os caminhos aqui
+ * à mão, o teste passaria a conferir o que EU digitei em vez do que o site
+ * usa — e deixaria de pegar justamente um caminho trocado na lib.
+ */
+const VIDEOS_DE_VERAO = Object.fromEntries(
+  [...fonteVerao.matchAll(/"([a-z0-9-]+)":\s*\{\s*video:\s*"([^"]+)",\s*poster:\s*"([^"]+)"\s*\}/g)]
+    .map(m => [m[1], { video: m[2], poster: m[3] }])
+);
+
 const B = process.env.BASE || 'http://localhost:3101';
 const ok = [], falhou = [];
 const checa = (n, c, d = '') => (c ? ok : falhou).push(n + (d ? ` (${d})` : ''));
@@ -139,6 +149,116 @@ try {
   checa('e só traz peças da seleção de verão',
         (noHeroi || []).length > 0 && noHeroi.every(sl => SELECAO_DE_VERAO.includes(sl)),
         (noHeroi || []).filter(sl => !SELECAO_DE_VERAO.includes(sl)).join(', ') || 'todas da seleção');
+
+  /*
+   * 2b. O VÍDEO DA VITRINE.
+   *
+   * O vídeo do conjunto Milano abre o carrossel. Três coisas têm que valer
+   * ao mesmo tempo, e cada uma já quebrou sozinha em alguma versão:
+   *  - o <video> existe e aponta para o arquivo do mapa;
+   *  - ele é mudo e em linha, senão o celular recusa tocar e o cartão fica
+   *    no cartaz para sempre;
+   *  - existe UM só. As lâminas de trás ficam no cartaz; cinco vídeos
+   *    decodificando atrás de um desfoque é bateria gasta à toa.
+   */
+  const v = await pg.evaluate(() => {
+    const h = document.querySelector('.hero-secao');
+    if (!h) return null;
+    const vs = [...h.querySelectorAll('video')];
+    const f = vs[0];
+    return {
+      quantos: vs.length,
+      src: f ? (f.getAttribute('src') || '') : '',
+      poster: f ? (f.getAttribute('poster') || '') : '',
+      mudo: f ? f.muted : false,
+      emLinha: f ? f.playsInline : false,
+      emLaco: f ? f.loop : false,
+      cartazes: h.querySelectorAll('img[src$=".jpg"], img[src$=".png"]').length,
+    };
+  });
+  const esperado = VIDEOS_DE_VERAO['top-milano'];
+  checa('o vídeo do Milano está no carrossel', !!v && v.quantos >= 1, v ? `${v.quantos} vídeo(s)` : 'sem .hero-secao');
+  checa('apontando para o arquivo do mapa', !!v && v.src === esperado.video, v ? v.src : '');
+  checa('com cartaz, para não abrir preto', !!v && v.poster === esperado.poster, v ? v.poster : '');
+  checa('mudo e em linha, senão o celular não toca', !!v && v.mudo && v.emLinha,
+        v ? `mudo=${v.mudo} emLinha=${v.emLinha}` : '');
+  /*
+   * `v.quantos >= 1` não é enfeite. A primeira versão checava só
+   * `v.emLaco === false` — e sem vídeo nenhum no DOM a asserção lia
+   * `false === false` e PASSAVA. O controle 1, que tira os vídeos, foi quem
+   * mostrou: 19/24, e esta linha entre as que continuaram verdes.
+   */
+  checa('sem laço: toca uma vez e passa a vez',
+        !!v && v.quantos >= 1 && v.emLaco === false, v ? `vídeos=${v.quantos} loop=${v.emLaco}` : '');
+  /*
+   * TOCANDO DE VERDADE, não só presente no DOM.
+   *
+   * Um <video> com os atributos certos ainda pode ficar parado: basta o
+   * arquivo não existir, o caminho estar trocado ou o navegador recusar o
+   * autoplay. O que prova que tocou é o relógio dele andar.
+   */
+  const rodou = await pg.evaluate(async () => {
+    const v = document.querySelector('.hero-secao video');
+    if (!v) return null;
+    const t0 = v.currentTime;
+    await new Promise(r => setTimeout(r, 1500));
+    return { t0, t1: v.currentTime, parado: v.paused, dur: v.duration, larg: v.videoWidth };
+  });
+  /*
+   * O ENQUADRAMENTO. A primeira versão usava `cover` e o cartão quase
+   * quadrado cortava cabeça e pés da modelo — numa prova de roupa, o
+   * caimento no corpo todo é exatamente o que a cliente quer ver. Só
+   * descobri olhando a captura; nenhuma asserção pegava isso.
+   */
+  const corte = await pg.evaluate(() => {
+    const v = document.querySelector('.hero-secao video');
+    if (!v) return null;
+    const cartao = v.closest('a');
+    const fundo = cartao ? cartao.querySelector('img[aria-hidden="true"]') : null;
+    return {
+      ajuste: getComputedStyle(v).objectFit,
+      temFundo: !!fundo,
+      fundoBorrado: fundo ? /blur\(/.test(getComputedStyle(fundo).filter) : false,
+    };
+  });
+  checa('o vídeo mostra a peça inteira, sem cortar', !!corte && corte.ajuste === 'contain',
+        corte ? corte.ajuste : 'sem <video>');
+  checa('com fundo desfocado nas laterais, não buraco preto',
+        !!corte && corte.temFundo && corte.fundoBorrado,
+        corte ? `fundo=${corte.temFundo} borrado=${corte.fundoBorrado}` : '');
+
+  checa('o arquivo do vídeo carregou', !!rodou && rodou.larg > 0,
+        rodou ? `${rodou.larg}px de largura` : 'sem <video>');
+  checa('e está tocando (o relógio dele anda)', !!rodou && !rodou.parado && rodou.t1 > rodou.t0,
+        rodou ? `${rodou.t0.toFixed(2)}s → ${rodou.t1.toFixed(2)}s` : '');
+
+  /*
+   * "SÓ A DA FRENTE TOCA" — medido saindo da lâmina do vídeo.
+   *
+   * A primeira versão checava `v.quantos === 1`, o que não prova nada: só
+   * uma peça tem vídeo no mapa, então nunca existiriam dois elementos de
+   * qualquer jeito. O controle 2, que faz TODA lâmina tocar, passou 24/24
+   * em cima dessa asserção vazia.
+   *
+   * O teste de verdade é avançar para outra peça: o Milano sai da frente,
+   * e aí o <video> tem que sumir e dar lugar ao cartaz. Se a lâmina de trás
+   * continuasse tocando, o vídeo ainda estaria no DOM.
+   */
+  const fora = await pg.evaluate(async () => {
+    const h = document.querySelector('.hero-secao');
+    const bolinhas = [...h.querySelectorAll('button[aria-label^="Ver "]')];
+    if (bolinhas.length < 3) return { bolinhas: bolinhas.length };
+    bolinhas[2].click();
+    await new Promise(r => setTimeout(r, 1200));
+    return {
+      bolinhas: bolinhas.length,
+      videos: h.querySelectorAll('video').length,
+      cartaz: h.querySelectorAll('img[src="/videos/top-milano.jpg"]').length,
+    };
+  });
+  checa('dá para trocar de peça pelas bolinhas', fora.bolinhas >= 3, `${fora.bolinhas}`);
+  checa('o Milano fora da frente para de tocar', fora.videos === 0, `${fora.videos} vídeo(s) ainda no DOM`);
+  checa('e vira cartaz atrás das outras', fora.cartaz === 1, `${fora.cartaz} cartaz(es)`);
 
   // 3. a ordem
   const naSecao = await pg.evaluate(() => {

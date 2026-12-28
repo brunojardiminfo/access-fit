@@ -51,3 +51,20 @@ export const CHAMADA = {
   secao: "Seleção de verão",
   secaoSub: "As peças que a gente escolheu para encarar o calor.",
 };
+
+/**
+ * OS VÍDEOS DA VITRINE, por slug.
+ *
+ * Mapa num arquivo, não coluna no banco. Não é preguiça: trocar o vídeo de
+ * uma peça vira um commit, que sobe sozinho pela Vercel, em vez de um SQL
+ * que o Bruno tem que rodar no Neon na mão. Enquanto forem cinco peças
+ * escolhidas a dedo, o arquivo é o lugar certo. Se um dia cada peça tiver o
+ * seu, aí sim vira coluna.
+ *
+ * O cartaz (poster) é o primeiro quadro do próprio vídeo. Sem ele o cartão
+ * abre preto enquanto o vídeo carrega, e um buraco preto no topo da home é
+ * pior do que não ter vídeo nenhum.
+ */
+export const VIDEOS_DE_VERAO: Record<string, { video: string; poster: string }> = {
+  "top-milano": { video: "/videos/top-milano.mp4", poster: "/videos/top-milano.jpg" },
+};

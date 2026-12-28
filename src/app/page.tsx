@@ -7,7 +7,7 @@ import { consultaDaVitrine } from "@/lib/cacheDaVitrine";
 import { PECA_PUBLICA } from "@/lib/pecaPublica";
 import { blackNovemberAtiva, chamadaDePrazo } from "@/lib/blackNovember";
 import { natalAtivo, chamadaDoNatal } from "@/lib/natal";
-import { veraoAtivo, SELECAO_DE_VERAO, CHAMADA as CHAMADA_VERAO } from "@/lib/verao";
+import { veraoAtivo, SELECAO_DE_VERAO, VIDEOS_DE_VERAO, CHAMADA as CHAMADA_VERAO } from "@/lib/verao";
 
 export const dynamic = "force-dynamic";
 
@@ -124,6 +124,8 @@ export default async function HomePage() {
       mostrarAviso={avisoDoLancamentoAtivo()}
       newArrivals={newArrivals}
       heroProducts={displayHeroProducts}
+      // Fora da temporada o mapa vai vazio: nenhum vídeo, nenhum download.
+      videosDoHeroi={verao.length >= 4 ? VIDEOS_DE_VERAO : {}}
       featuredProducts={displayFeaturedProducts}
       saleProducts={displaySaleProducts}
       black={naBlack ? { prazo: chamadaDePrazo() } : null}

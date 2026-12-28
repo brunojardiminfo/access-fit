@@ -5,6 +5,8 @@ import Link from "next/link";
 import { formatCurrency, parseJson } from "@/lib/utils";
 import { getSaleInfo } from "@/lib/saleHelper";
 
+type Video = { video: string; poster: string };
+
 type Produto = {
   id: string; name: string; slug: string; price: number; images: string;
   createdAt: string | Date; restockedAt?: string | Date | null;
@@ -12,6 +14,16 @@ type Produto = {
 };
 
 const INTERVALO = 4500;
+
+/*
+ * Rede de segurança para a lâmina de vídeo. O relógio normal fica parado
+ * enquanto um vídeo está na frente, e quem manda passar é o evento `ended`.
+ * Só que `ended` nunca chega se o navegador recusar o autoplay — e aí o
+ * carrossel congela naquela peça para sempre. Vinte e cinco segundos é mais
+ * que o vídeo mais longo que temos; se passar disso, alguma coisa não tocou
+ * e a vitrine segue em frente.
+ */
+const TETO_DO_VIDEO = 25000;
 
 /**
  * Quantos vizinhos ficam visíveis atrás da peça da frente. Mais que dois não
@@ -32,7 +44,7 @@ function distancia(i: number, atual: number, total: number) {
   return d;
 }
 
-export default function HeroCarousel({ produtos, isMobile }: { produtos: Produto[]; isMobile: boolean }) {
+export default function HeroCarousel({ produtos, isMobile, videos = {} }: { produtos: Produto[]; isMobile: boolean; videos?: Record<string, Video> }) {
   const [atual, setAtual] = useState(0);
   const [pausado, setPausado] = useState(false);
   const toqueX = useRef<number | null>(null);
@@ -40,13 +52,25 @@ export default function HeroCarousel({ produtos, isMobile }: { produtos: Produto
   const total = produtos.length;
   const vai = useCallback((i: number) => setAtual((i + total) % total), [total]);
 
+  // A peça da frente tem vídeo? Então o relógio de 4,5s não manda nela.
+  const videoNaFrente = !!videos[produtos[atual]?.slug];
+
   useEffect(() => {
     if (pausado || total < 2) return;
     // Quem prefere menos animação não recebe a troca automática
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setAtual(i => (i + 1) % total), INTERVALO);
-    return () => clearInterval(t);
-  }, [pausado, total]);
+    /*
+     * UM VÍDEO NA FRENTE SEGURA A VEZ ATÉ ACABAR.
+     *
+     * O relógio do carrossel é de 4,5s e o vídeo do Milano tem 18. Com o
+     * relógio normal a cliente veria um quarto do vídeo e a vitrine viraria
+     * a página no meio da peça girando. Quem manda passar é o `ended` do
+     * próprio vídeo; aqui fica só o teto, caso ele não toque.
+     */
+    const espera = videoNaFrente ? TETO_DO_VIDEO : INTERVALO;
+    const t = setTimeout(() => setAtual(i => (i + 1) % total), espera);
+    return () => clearTimeout(t);
+  }, [pausado, total, atual, videoNaFrente]);
 
   if (total === 0) return null;
 
@@ -77,6 +101,7 @@ export default function HeroCarousel({ produtos, isMobile }: { produtos: Produto
             const longe = Math.abs(d) > VIZINHOS;
             const frente = d === 0;
             const imgs = parseJson<string[]>(p.images, []);
+            const vid = videos[p.slug];
             const criado = typeof p.createdAt === "string" ? new Date(p.createdAt) : p.createdAt;
             const sale = getSaleInfo({
               price: p.price, createdAt: criado, restockedAt: p.restockedAt ?? null,
@@ -110,7 +135,49 @@ export default function HeroCarousel({ produtos, isMobile }: { produtos: Produto
                   transition: "transform 0.6s cubic-bezier(0.4,0,0.2,1), opacity 0.6s, filter 0.6s, box-shadow 0.6s",
                 }}
               >
-                {imgs[0] ? (
+                {/*
+                  * SÓ A PEÇA DA FRENTE TOCA.
+                  *
+                  * As de trás ficam no cartaz. Cinco vídeos decodificando ao
+                  * mesmo tempo atrás de um desfoque é bateria e processador
+                  * gastos para mostrar nada: as vizinhas aparecem a 30% de
+                  * opacidade e com 4px de blur.
+                  */}
+                {vid ? (
+                  frente ? (
+                    /*
+                     * A PEÇA INTEIRA, SOBRE UM FUNDO DESFOCADO DELA MESMA.
+                     *
+                     * O cartão é quase quadrado e o vídeo é 9:16. Com
+                     * `cover` — a primeira versão — o enquadramento comia a
+                     * cabeça e os pés da modelo e sobrava um tronco: numa
+                     * prova de roupa, justamente o que a cliente quer ver é
+                     * o caimento do conjunto no corpo todo.
+                     *
+                     * `contain` mostra tudo e deixa faixas nas laterais. O
+                     * cartaz desfocado e escurecido preenche essas faixas,
+                     * então não fica buraco preto. É o cartaz, e não um
+                     * segundo <video>: a cena é de estúdio, parada, e o
+                     * primeiro quadro serve de fundo para todos os outros
+                     * sem custar uma segunda decodificação.
+                     */
+                    <>
+                      <img src={vid.poster} alt="" aria-hidden
+                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(22px) brightness(0.5)", transform: "scale(1.2)" }} />
+                      <video
+                        key={vid.video}
+                        src={vid.video}
+                        poster={vid.poster}
+                        autoPlay muted playsInline preload="auto"
+                        // Sem `loop`: o vídeo toca uma vez e passa a vez.
+                        onEnded={() => vai(atual + 1)}
+                        style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                      />
+                    </>
+                  ) : (
+                    <img src={vid.poster} alt="" aria-hidden style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                  )
+                ) : imgs[0] ? (
                   <img src={imgs[0]} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                 ) : (
                   <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(184,137,26,0.35)", fontSize: "0.8rem", fontWeight: 700 }}>Access Fit</div>
