@@ -21,7 +21,7 @@ export default async function MarketingPage() {
     topClientsRaw, allClients,
     inativos, tryOnStats,
     depoimentos, listasEspera, indicacoes,
-    instagramMetrics, metaMes,
+    instagramMetrics, metaMes, pecasAtivas,
     receitaMes,
     vendasTotalMes,
   ] = await Promise.all([
@@ -44,6 +44,24 @@ export default async function MarketingPage() {
     prisma.referral.findMany({ include: { referrer: { select: { name: true, phone: true } }, referred: { select: { name: true, phone: true } } }, orderBy: { createdAt: "desc" } }),
     prisma.instagramMetric.findMany({ orderBy: { date: "desc" }, take: 12 }),
     prisma.goal.findFirst({ where: { month: thisMonth + 1, year: now.getFullYear() } }),
+    /*
+     * AS PEÇAS DO SELETOR DA LISTA DE ESPERA, CARREGADAS AQUI.
+     *
+     * Antes a tela buscava em /api/admin/products/search?q= — com a busca
+     * VAZIA. Essa rota devolve lista vazia para busca de menos de duas
+     * letras, então o seletor "Qual peça?" nunca teve uma única opção e não
+     * dava para anotar ninguém. O Bruno clicou e não abriu nada.
+     *
+     * Carregar no servidor, junto do resto da página, mata o problema na
+     * raiz: sem ida e volta, sem depender de uma rota de busca para listar
+     * tudo. A rota de busca continua como está, servindo a tela do SALE, que
+     * é quem de fato digita para buscar.
+     */
+    prisma.product.findMany({
+      where: { active: true },
+      select: { id: true, name: true, stock: true },
+      orderBy: { name: "asc" },
+    }),
     prisma.order.aggregate({ _sum: { amountPaid: true }, where: { status: { not: "cancelled" }, createdAt: { gte: startMonth } } }),
     prisma.order.aggregate({ _sum: { total: true }, where: { status: { not: "cancelled" }, createdAt: { gte: startMonth } } }),
   ]);
@@ -109,6 +127,7 @@ export default async function MarketingPage() {
         mesAtualNum={thisMonth + 1}
         anoAtual={now.getFullYear()}
         allClients={allClients.map(c => ({ id: c.id, name: c.name, phone: c.phone }))}
+        pecasAtivas={pecasAtivas}
       />
     </div>
   );

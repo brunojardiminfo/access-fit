@@ -96,6 +96,70 @@ try {
   checa('e a linha some da tela sem recarregar',
         !/ESPERA TESTE Com Estoque/.test(await pg.locator('body').innerText()));
 
+  /*
+   * 4b. O CAMINHO DA TELA INICIAL ATÉ A LISTA.
+   *
+   * Dois defeitos que o Bruno achou e eu não: o atalho só existia DENTRO do
+   * bloco de aviso, que aparece quando chega peça — nos outros dias não
+   * havia porta nenhuma; e os links que já apontavam para ?aba=lista caíam
+   * na visão geral, porque ninguém lia essa query.
+   *
+   * O teste anda o caminho inteiro: clica no atalho da tela inicial e
+   * confere que chegou na aba certa, com o formulário à vista.
+   */
+  await pg.goto(`${B}/admin`, { waitUntil: 'networkidle' });
+  await pg.waitForTimeout(1200);
+  const atalho = pg.locator('[data-atalho="lista-espera"]');
+  checa('a tela inicial tem atalho fixo para a lista de espera',
+        await atalho.count() === 1);
+  if (await atalho.count() === 1) {
+    await atalho.click();
+    await pg.waitForTimeout(2200);
+    checa('o atalho leva para o Marketing', /\/admin\/marketing/.test(pg.url()), pg.url());
+    /*
+     * A prova de que a aba certa abriu é o formulário estar na tela — ele só
+     * existe dentro da aba Lista de Espera. Conferir só a URL não valeria:
+     * a URL já estava certa antes, e mesmo assim a tela abria na visão geral.
+     */
+    checa('e abre JÁ na aba Lista de Espera, não na visão geral',
+          await pg.locator('[data-campo="espera-peca"]').count() === 1,
+          await pg.locator('[data-campo="espera-peca"]').count() === 1
+            ? '' : 'o formulário não está na tela');
+  }
+
+  /*
+   * 4a. O FORMULÁRIO DA TELA, NÃO A API.
+   *
+   * O teste antigo anotava chamando /api/admin/lista-espera direto — a API
+   * funcionava, então ele passava 14/14. Só que o seletor "Qual peça?" da
+   * tela buscava em /api/admin/products/search com a busca VAZIA, e essa
+   * rota devolve lista vazia para menos de duas letras: o seletor nunca
+   * teve uma única opção. O Bruno clicou nele e não abriu nada.
+   *
+   * Testar a API e não a tela é testar o que não quebrou. Daqui em diante
+   * este teste preenche o formulário como ele preencheria.
+   */
+  // Já estamos na aba, trazidos pelo atalho de 4b.
+
+  const opcoes = await pg.locator('[data-campo="espera-peca"] option').count();
+  checa('o seletor "Qual peça?" abre com peças de verdade', opcoes > 1,
+        `${opcoes} opção(ões) — 1 significa só o "Qual peça?" vazio`);
+
+  const temAPeca = await pg.locator(`[data-campo="espera-peca"] option[value="${pid}"]`).count();
+  checa('e a peça do teste está entre elas', temAPeca === 1);
+
+  if (opcoes > 1) {
+    await pg.selectOption('[data-campo="espera-peca"]', pid);
+    await pg.fill('[data-campo="espera-nome"]', 'ESPERA TESTE Pela Tela');
+    await pg.fill('[data-campo="espera-fone"]', '51999990004');
+    await pg.fill('[data-campo="espera-tamanho"]', 'GG');
+    await pg.getByRole('button', { name: /Anotar/i }).last().click();
+    await pg.waitForTimeout(1800);
+  }
+  checa('anotar pelo formulário grava no banco',
+        sql(`select count(*) from "Waitlist" where name = 'ESPERA TESTE Pela Tela'`) === '1',
+        sql(`select count(*) from "Waitlist" where name = 'ESPERA TESTE Pela Tela'`));
+
   /* 4. anotar pelo admin — por onde o pedido realmente chega. */
   const r = await pg.evaluate(async (pid) => {
     const res = await fetch('/api/admin/lista-espera', {

@@ -37,7 +37,7 @@ export default async function AdminPage() {
   const ano = agora.getUTCFullYear(), mes = agora.getUTCMonth();
   const inicioDoDia = new Date(agora); inicioDoDia.setUTCHours(3, 0, 0, 0);
 
-  const [esteMes, passado, grafico, vendasHoje, emAtraso, pecas, esperando, aPagar] = await Promise.all([
+  const [esteMes, passado, grafico, vendasHoje, emAtraso, pecas, esperando, aPagar, naEspera] = await Promise.all([
     resumoDoMes(ano, mes),
     resumoDoMes(mes === 0 ? ano - 1 : ano, mes === 0 ? 11 : mes - 1),
     ultimosMeses(6, agora),
@@ -93,6 +93,13 @@ export default async function AdminPage() {
       select: { id: true, description: true, amount: true, dueDate: true, supplier: { select: { name: true } } },
       orderBy: { dueDate: "asc" },
     }),
+    /*
+     * QUANTAS CLIENTES ESPERAM ALGUMA PEÇA — todas, não só as cujas peças já
+     * chegaram. O bloco de aviso lá em cima mostra só as que chegaram; este
+     * número alimenta o atalho fixo, que precisa existir mesmo em dia que
+     * não chegou nada.
+     */
+    prisma.waitlist.count({ where: { notified: false } }),
   ]);
 
   const DIA = 86400000;
@@ -115,6 +122,7 @@ export default async function AdminPage() {
       dias: o.dueDate ? Math.max(1, Math.floor((agora.getTime() - new Date(o.dueDate).getTime()) / DIA)) : 1,
     })),
     semEstoque: pecas.filter(p => p.stock === 0).length,
+    naEspera,
     /**
      * "Acabando" é 1 ou 2 unidades, não 5.
      *
