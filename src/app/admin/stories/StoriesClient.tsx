@@ -7,7 +7,7 @@ import { whatsDaPeca, whatsDaEnquete } from "@/lib/loja";
 import { legendaDaPeca, legendaDoMarco } from "@/lib/legendas";
 
 type Peca = {
-  id: string; nome: string; categoria: string | null; foto: string;
+  id: string; nome: string; categoria: string | null; foto: string; fotos?: string[];
   preco: number; precoCheio: number; desconto: number; estoque: number;
 };
 type Passo = {
@@ -78,10 +78,31 @@ export default function StoriesClient({
     router.refresh();
   };
 
+  /*
+   * QUAL FOTO VAI PARA O STORY.
+   *
+   * Guarda a escolha por peça, só enquanto a tela está aberta: é uma decisão
+   * do momento de postar ("hoje quero o vermelho"), não um ajuste de
+   * catálogo. Mudar a ordem das fotos do produto é outra tela e tem outro
+   * efeito — mexe na vitrine inteira.
+   */
+  const [fotoEscolhida, setFotoEscolhida] = useState<Record<string, number>>({});
+
+  /*
+   * Troca a foto da peça ANTES de qualquer desenho. Assim nenhuma das
+   * funções de gerar precisa saber que existe escolha: elas continuam
+   * recebendo uma peça com um campo `foto`.
+   */
+  const comAFotoEscolhida = (p: Peca): Peca => {
+    const lista = p.fotos?.length ? p.fotos : [p.foto];
+    const i = fotoEscolhida[p.id] ?? 0;
+    return { ...p, foto: lista[i] ?? p.foto };
+  };
+
   const gerar = async (peca: Peca, passo?: Passo) => {
     setAviso(""); setOcupado(peca.id);
     try {
-      const blob = await desenharStory(peca);
+      const blob = await desenharStory(comAFotoEscolhida(peca));
       const onde = await enviarStory(blob, `story-${peca.nome.toLowerCase().replace(/\s+/g, "-")}`);
       setAviso(onde === "compartilhado"
         ? "Story gerado — escolhe o Instagram no menu que abriu."
@@ -96,7 +117,7 @@ export default function StoriesClient({
   const gerarEnquete = async (a: Peca, b: Peca, passo: Passo) => {
     setAviso(""); setOcupado(`enquete-${a.id}`);
     try {
-      const blob = await desenharEnquete(a, b);
+      const blob = await desenharEnquete(comAFotoEscolhida(a), comAFotoEscolhida(b));
       const onde = await enviarStory(blob, "enquete-access-fit");
       setAviso(onde === "compartilhado"
         ? "Enquete gerada — põe a enquete do Instagram por cima, opções 1 e 2."
@@ -121,7 +142,8 @@ export default function StoriesClient({
    * no feed toda peça que passa no roteiro do dia — e perfil com quatro
    * posts por dia é o que faz a seguidora silenciar a loja.
    */
-  const gerarFeedDaPeca = async (p: Peca) => {
+  const gerarFeedDaPeca = async (pOriginal: Peca) => {
+    const p = comAFotoEscolhida(pOriginal);
     setAviso(""); setOcupado(`feed-${p.id}`);
     try {
       const blob = await desenharFeedPeca({
@@ -138,7 +160,8 @@ export default function StoriesClient({
     setOcupado(null);
   };
 
-  const gerarFotoDoPacote = async (p: Peca) => {
+  const gerarFotoDoPacote = async (pOriginal: Peca) => {
+    const p = comAFotoEscolhida(pOriginal);
     setAviso(""); setOcupado(`pacote-${p.id}`);
     try {
       const blob = await desenharFotoDoPacote({
@@ -338,7 +361,34 @@ export default function StoriesClient({
                 </div>
 
                 {p && !feito && (
-                  <img src={p.foto} alt="" style={{ width: 66, height: 88, objectFit: "cover", borderRadius: "0.6rem", flexShrink: 0 }} />
+                  <div style={{ flexShrink: 0 }}>
+                    <img src={comAFotoEscolhida(p).foto} alt="" data-foto-do-passo={p.id}
+                      style={{ width: 66, height: 88, objectFit: "cover", borderRadius: "0.6rem", display: "block" }} />
+                    {/*
+                      A FILEIRA DE CORES. Só aparece quando a peça tem mais de
+                      uma foto — numa peça de foto única ela seria um enfeite
+                      que não faz nada.
+                    */}
+                    {(p.fotos?.length ?? 0) > 1 && (
+                      <div data-escolha-de-foto={p.id}
+                        style={{ display: "flex", gap: 3, marginTop: 4, flexWrap: "wrap", width: 66 }}>
+                        {p.fotos!.map((u, i) => {
+                          const ativa = (fotoEscolhida[p.id] ?? 0) === i;
+                          return (
+                            <button key={u + i} type="button" title={`Foto ${i + 1}`}
+                              data-foto-opcao={`${p.id}-${i}`} aria-pressed={ativa}
+                              onClick={() => setFotoEscolhida(f => ({ ...f, [p.id]: i }))}
+                              style={{
+                                width: 19, height: 19, padding: 0, borderRadius: "0.3rem", cursor: "pointer",
+                                border: ativa ? "2px solid #b8891a" : "1px solid rgba(140,100,20,0.3)",
+                                backgroundImage: `url(${u})`, backgroundSize: "cover", backgroundPosition: "center",
+                                opacity: ativa ? 1 : 0.65,
+                              }} />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 )}
                 {temDuo && !feito && (
                   <div style={{ display: "flex", gap: 2, flexShrink: 0 }}>
@@ -471,10 +521,19 @@ export default function StoriesClient({
             style={{ width: "100%", padding: "0.6rem 0.9rem", border: "1px solid rgba(140,100,20,0.25)", borderRadius: "0.7rem", fontSize: "0.85rem", backgroundColor: "#fff", outline: "none", marginBottom: "0.9rem" }} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: "0.8rem" }}>
             {lista.map(p => (
-              <button key={p.id} onClick={() => gerar(p)} disabled={ocupado === p.id}
-                style={{ ...CARTAO, padding: 0, overflow: "hidden", cursor: ocupado === p.id ? "wait" : "pointer", textAlign: "left", display: "block" }}>
+              /*
+                O cartão deixou de ser um <button> só. Ele envolvia a imagem e
+                o texto inteiros, e botão dentro de botão é HTML inválido — não
+                havia onde pendurar a escolha de cor. Agora o cartão é uma
+                caixa: a foto gera o story, e a fileira de cores fica embaixo.
+              */
+              <div key={p.id} style={{ ...CARTAO, padding: 0, overflow: "hidden", textAlign: "left" }}>
+                <button onClick={() => gerar(p)} disabled={ocupado === p.id}
+                  style={{ display: "block", width: "100%", padding: 0, border: "none", background: "none",
+                           textAlign: "left", cursor: ocupado === p.id ? "wait" : "pointer" }}>
                 <div style={{ position: "relative", aspectRatio: "3/4", backgroundColor: "#f0e8d0" }}>
-                  <img src={p.foto} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  <img src={comAFotoEscolhida(p).foto} alt="" data-foto-da-grade={p.id}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   {p.desconto > 0 && (
                     <span style={{ position: "absolute", top: 7, left: 7, backgroundColor: "#c04040", color: "#fff", fontSize: "0.6rem", fontWeight: 900, padding: "0.12rem 0.45rem", borderRadius: 999 }}>
                       -{p.desconto}%
@@ -495,7 +554,27 @@ export default function StoriesClient({
                     )}
                   </div>
                 </div>
-              </button>
+                </button>
+                {(p.fotos?.length ?? 0) > 1 && (
+                  <div data-escolha-da-grade={p.id}
+                    style={{ display: "flex", gap: 4, flexWrap: "wrap", padding: "0 0.65rem 0.6rem" }}>
+                    {p.fotos!.map((u, i) => {
+                      const ativa = (fotoEscolhida[p.id] ?? 0) === i;
+                      return (
+                        <button key={u + i} type="button" title={`Foto ${i + 1}`}
+                          data-foto-opcao={`${p.id}-${i}`} aria-pressed={ativa}
+                          onClick={() => setFotoEscolhida(f => ({ ...f, [p.id]: i }))}
+                          style={{
+                            width: 24, height: 24, padding: 0, borderRadius: "0.35rem", cursor: "pointer",
+                            border: ativa ? "2px solid #b8891a" : "1px solid rgba(140,100,20,0.3)",
+                            backgroundImage: `url(${u})`, backgroundSize: "cover", backgroundPosition: "center",
+                            opacity: ativa ? 1 : 0.65,
+                          }} />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </div>
