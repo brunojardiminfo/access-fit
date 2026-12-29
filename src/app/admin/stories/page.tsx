@@ -95,7 +95,19 @@ export default async function StoriesPage() {
     const { preco, desconto } = precoDe(p as PecaDaPauta);
     return {
       id: p.id, nome: p.name.trim(), categoria: p.category?.name ?? null,
+      /*
+       * TODAS AS FOTOS VÃO PARA A TELA, não só a primeira.
+       *
+       * Antes aqui ia `.find(...)` — a primeira foto não vazia, sempre. Mas a
+       * primeira foto do catálogo não é a que mais vende: o Top Aline abre
+       * num cinza, e quem sai é o vermelho e o amarelo. O story saía com a
+       * cor errada e não havia como mudar.
+       *
+       * `foto` continua sendo a primeira, que é o padrão quando ele não
+       * escolhe nada; `fotos` leva o resto para ele poder trocar.
+       */
       foto: parseJson<string[]>(p.images, []).find(u => (u || "").trim())!,
+      fotos: parseJson<string[]>(p.images, []).filter(u => (u || "").trim()),
       preco, precoCheio: p.price, desconto, estoque: p.stock,
     };
   });
