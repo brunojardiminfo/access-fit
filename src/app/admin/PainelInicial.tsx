@@ -20,6 +20,8 @@ export type DadosDoPainel = {
   grafico: Mes[];
   atrasados: Pendencia[];
   semEstoque: number;
+  /** Quantas clientes esperam alguma peça, já avisadas de fora. */
+  naEspera: number;
   estoqueBaixo: Peca[];
   semFoto: number;
   valorEmEstoque: number;
@@ -326,6 +328,17 @@ export default function PainelInicial({ d }: { d: DadosDoPainel }) {
             </Link>
             <Link href="/admin/produtos" style={{ color: d.semFoto ? "#b8891a" : "#9a8060", fontSize: "0.78rem", fontWeight: 700, textDecoration: "none" }}>
               📷 {d.semFoto} sem foto
+            </Link>
+            {/*
+              ATALHO FIXO PARA A LISTA DE ESPERA.
+              O bloco de aviso lá em cima só aparece quando chega peça que
+              alguém espera. Nos outros dias não havia nenhuma porta para a
+              lista a partir da tela inicial — para anotar um pedido novo era
+              preciso lembrar que ela mora dentro do Marketing.
+            */}
+            <Link href="/admin/marketing?aba=lista" data-atalho="lista-espera"
+              style={{ color: d.naEspera ? "#1a8a2a" : "#9a8060", fontSize: "0.78rem", fontWeight: 700, textDecoration: "none" }}>
+              📋 {d.naEspera} na lista de espera
             </Link>
           </div>
         </div>

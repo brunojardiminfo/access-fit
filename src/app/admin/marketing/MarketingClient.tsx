@@ -1,7 +1,7 @@
 "use client";
 import { desenharCartaoDaCaixa, enviarStory } from "@/lib/storyCanvas";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 function fmt(n: number) { return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
 
@@ -17,6 +17,7 @@ type Props = {
   depoimentos: any[]; listaEspera: any[]; indicacoes: any[];
   instagramMetrics: any[]; metaMes: any; receitaMes: number; vendasTotalMes: number;
   mesAtualNum: number; anoAtual: number; allClients: any[];
+  pecasAtivas?: { id: string; name: string; stock: number }[];
 };
 
 const TABS = [
@@ -36,9 +37,19 @@ const TABS = [
 
 const CHANNELS = ["instagram","whatsapp","email","tiktok","indicação","outro"];
 
-export default function MarketingClient({ gastosMarketing, totalMarketing, campanhas: campanhasInit, cupons: cuponsInit, topClientes, anivEste, anivProximo, inativos, tryOnEmAndamento, tryOnTotal, mesAtual, mesProximo, depoimentos: depInit, listaEspera: listaInit, indicacoes: indInit, instagramMetrics: instaInit, metaMes, receitaMes, vendasTotalMes, mesAtualNum, anoAtual, allClients }: Props) {
+export default function MarketingClient({ gastosMarketing, totalMarketing, campanhas: campanhasInit, cupons: cuponsInit, topClientes, anivEste, anivProximo, inativos, tryOnEmAndamento, tryOnTotal, mesAtual, mesProximo, depoimentos: depInit, listaEspera: listaInit, indicacoes: indInit, instagramMetrics: instaInit, metaMes, receitaMes, vendasTotalMes, mesAtualNum, anoAtual, allClients, pecasAtivas = [] }: Props) {
   const router = useRouter();
-  const [tab, setTab] = useState("visao");
+  /*
+   * A ABA VEM DA URL. Os links "ver a lista" já apontavam para
+   * /admin/marketing?aba=lista, mas ninguém lia essa query: todos caíam na
+   * visão geral e ele tinha que achar a aba na mão. Link que não leva onde
+   * promete é pior do que link nenhum.
+   */
+  const buscaDaUrl = useSearchParams();
+  const abaPedida = buscaDaUrl.get("aba");
+  const [tab, setTab] = useState(
+    TABS.some(t => t.key === abaPedida) ? (abaPedida as string) : "visao"
+  );
   const [campanhas, setCampanhas] = useState(campanhasInit);
   const [cupons, setCupons] = useState(cuponsInit);
   const [depoimentos, setDepoimentos] = useState(depInit);
@@ -46,15 +57,8 @@ export default function MarketingClient({ gastosMarketing, totalMarketing, campa
   const [esperaForm, setEsperaForm] = useState({ productId: "", name: "", phone: "", tamanho: "", origem: "whatsapp" });
   const [salvandoEspera, setSalvandoEspera] = useState(false);
   const [recadoEspera, setRecadoEspera] = useState("");
-  const [pecasParaEspera, setPecasParaEspera] = useState<any[]>([]);
-
-  useEffect(() => {
-    if (tab !== "lista" || pecasParaEspera.length) return;
-    fetch("/api/admin/products/search?q=")
-      .then(r => r.json())
-      .then(d => setPecasParaEspera(Array.isArray(d) ? d : (d.products || [])))
-      .catch(() => {});
-  }, [tab, pecasParaEspera.length]);
+  // As peças vêm prontas do servidor. Ver o comentário em marketing/page.tsx.
+  const pecasParaEspera = pecasAtivas;
 
   const campoEspera = {
     padding: "0.55rem 0.75rem", border: "1px solid rgba(140,100,20,0.3)",
